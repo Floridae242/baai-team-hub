@@ -1,0 +1,28 @@
+{
+  "name": "baai-team-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/worker.test.mjs tests/entra.test.mjs tests/production.test.mjs tests/knowledge.test.mjs tests/learning.test.mjs tests/font.test.mjs tests/background.test.mjs tests/social.test.mjs tests/google.test.mjs tests/adapter.test.mjs tests/dev.test.mjs tests/server.test.mjs tests/insights.test.mjs tests/flex.test.mjs tests/help.test.mjs tests/collab.test.mjs tests/uat.test.mjs tests/admin.test.mjs",
+    "dev": "npm run build && node scripts/dev.mjs",
+    "dev:google": "npm run build && BAAI_AUTH_MODE=google node --env-file=.local/google.env scripts/dev.mjs",
+    "test:ui": "node --test --test-concurrency=1 tests/browser.test.mjs tests/ux-polish.test.mjs tests/learning-browser.test.mjs tests/font-browser.test.mjs tests/background-browser.test.mjs tests/thai-text-browser.test.mjs tests/social-browser.test.mjs tests/google-browser.test.mjs tests/ui-review-browser.test.mjs tests/views-browser.test.mjs tests/flex-browser.test.mjs tests/help-browser.test.mjs tests/collab-browser.test.mjs tests/spacing-browser.test.mjs tests/uat-browser.test.mjs tests/admin-browser.test.mjs",
+    "verify:production": "node scripts/verify-production.mjs",
+    "test:pg": "bash scripts/test-pg.sh",
+    "db:migrate": "node scripts/migrate.mjs",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "jose": "^6.2.19",
+    "pg": "^8.23.1"
+  }
+}

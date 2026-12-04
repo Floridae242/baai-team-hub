@@ -1,0 +1,21 @@
+*** SUPERSEDED 2026-12-04: the sources now include Admin Center and migration 005_admin_center.sql. ***
+*** The record below describes the earlier UAT package only (migrations 001-004). It does not describe these sources. ***
+*** Current status: docs/PROJECT_STATUS.md. No new image or package has been built for these sources. ***
+
+BAAI Team Hub - UAT candidate
+Built: 2026-12-04 13:01 (Asia/Bangkok)
+Checked on a developer machine only. Not deployed. Not tested with real Entra, SAP or Azure.
+
+dist/server/index.js sha256: 8abc1302d185113f57f4f61a4077fcb5979adc7fdf50aa3e04940b06b906b987
+Local image (linux/amd64): baai-team-hub:uat-2026-12-04
+Local image id: sha256:4655316d46ee16812b3159d0a6b0d3f3ae7642c01945fcd7eff0459c91720d25
+  The image itself is not in this package. Build it from these sources and compare the sha256 above.
+Migrations: 001_schema.sql 002_preferences_files_portfolio.sql 003_help_and_scores.sql 004_collaboration.sql 
+
+Local results
+  npm test        116/116
+  npm run test:ui 113/113
+  npm run test:pg  98/98 (PostgreSQL in Docker)
+  validate-artifact: pass
+  image rehearsal (PostgreSQL 18, no TLS): migrate twice, start, health 200, backup, restore, demo data refused
+Not run: npm run verify:production (needs the real UAT values)

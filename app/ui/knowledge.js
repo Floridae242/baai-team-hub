@@ -1,0 +1,451 @@
+const knowledgePages = ['knowledge', 'aar', 'my-knowledge'];
+const knowledgeTypes = {
+  insight: ['Insight', 'เกิดอะไรขึ้น · ลองทำอะไร · คนอื่นนำไปใช้อย่างไร'],
+  research: ['Research', 'คำถามที่ศึกษา · สิ่งที่พบ · แหล่งอ้างอิง · คำถามที่ยังเปิดอยู่'],
+  poc: ['POC', 'สมมติฐาน · วิธีทดลอง · ผล · ข้อจำกัด · ขั้นถัดไป'],
+  aar: ['AAR', 'ตั้งใจทำอะไร · เกิดอะไรจริง · อะไรทำได้ดี · อะไรควรปรับ · ครั้งหน้าจะทำอะไรต่างออกไป'],
+};
+const knowledgeTypeOptions = Object.entries(knowledgeTypes).map(([type, [label]]) => [type, label]);
+const knowledgeSourceOptions = [['ctc', 'CTC'], ['ndp', 'NDP']];
+const shareKnowledge = (type = '') => action('knowledge-write', 'แชร์ความรู้', type, 'primary');
+const knowledgeListKeys = ['q', 'type', 'tag', 'source', 'author', 'month', 'status', 'saved', 'page'];
+const knowledgeStatus = { draft: ['ฉบับร่าง', 'orange'], archived: ['จัดเก็บแล้ว', 'gray'], published: ['เผยแพร่แล้ว', 'green'] };
+const knowledgeTypeColors = { insight: 'green', research: 'blue', poc: 'orange' };
+const knowledgeTypeLabel = (type) => knowledgeTypes[type]?.[0] || type;
+
+function knowledgeQuery(page, params) {
+  const query = new URLSearchParams();
+  for (const key of knowledgeListKeys) {
+    const value = params.get(key);
+    if (value) query.set(key, value);
+  }
+  if (page === 'aar') query.set('type', 'aar');
+  if (page === 'my-knowledge') query.set('mine', '1');
+  return query;
+}
+
+function knowledgeEndpoint(page, params) {
+  const id = params.get('id');
+  if (id) return '/api/knowledge/' + encodeURIComponent(id);
+  const query = knowledgeQuery(page, params);
+  return '/api/knowledge' + (query.size ? '?' + query : '');
+}
+
+const knowledgeLoading = (message) => `<div class="knowledge-loading" role="status">
+  <p class="sub">${esc(message)}</p>
+  <div class="knowledge-skeleton" aria-hidden="true">
+    <div><span></span><span></span><span></span></div>
+    <div><span></span><span></span><span></span></div>
+  </div>
+</div>`;
+const knowledgeSearchField = (query = '') => `<div class="knowledge-query">
+  <label for="knowledge-query">ค้นหาความรู้</label>
+  <div class="knowledge-query-input">${icon('search')}<input type="search" id="knowledge-query" name="q"
+    value="${esc(query)}" maxlength="120" placeholder="${matchMedia('(max-width: 480px)').matches ?
+      'ค้นบทเรียน' : 'ค้น Power BI, DAX หรือบทเรียนจากไซต์'}"></div></div>`;
+
+function knowledgeWelcome(afterSearch = '') {
+  return `<section class="knowledge-welcome" aria-labelledby="knowledge-welcome-title">
+    <div class="knowledge-welcome-copy"><h2 id="knowledge-welcome-title">ค้นบทเรียนและวิธีทำงานของทีม</h2>
+      <form data-knowledge-search="knowledge" role="search">
+        ${knowledgeSearchField()}<button type="submit" class="btn primary">ค้นหา</button>
+      </form>
+      <div class="row-actions">${shareKnowledge()}${buttonLink(link('aar'), 'อ่านบทเรียน AAR', 'secondary', 'reporting-period')}</div>
+    </div>
+    <div class="knowledge-welcome-art">${twilightScene('knowledge-welcome-scene')}</div>
+  </section>
+  ${afterSearch}
+  <div class="knowledge-recent" id="knowledge-recent">${knowledgeLoading('กำลังโหลดความรู้ล่าสุด…')}</div>
+  ${state.user.role !== 'member' ? '<div id="knowledge-metrics"></div>' : ''}`;
+}
+
+const workKnowledgeCopy = {
+  ctc: {
+    title: 'บทเรียนจากไซต์ CTC',
+    context: 'แชร์วิธีแก้ปัญหา ข้อควรระวัง หรือ AAR จากงานดูแลลูกค้าเดิม เพื่อให้คนเริ่มงานถัดไปนำไปใช้ต่อได้',
+    actions: [['insight', 'แชร์ Insight จากไซต์'], ['aar', 'เขียน AAR จากไซต์']],
+  },
+  ndp: {
+    title: 'สิ่งที่ค้นคว้าและทดลองใน NDP',
+    context: 'แชร์สิ่งที่พบจากการค้นคว้าและทดลอง พร้อมข้อจำกัด วิธีนำมาใช้กับทีม หรือโอกาสต่อยอดกับลูกค้า',
+    actions: [['research', 'แชร์ Research'], ['poc', 'แชร์ผล POC']],
+  },
+};
+
+function workKnowledge(source, site) {
+  const copy = workKnowledgeCopy[source];
+  const query = new URLSearchParams({ source });
+  if (site) query.set('q', site.site_code);
+  const create = copy.actions.map(([type, title], index) => {
+    const context = new URLSearchParams({ source, type });
+    if (site) context.set('site', site.id);
+    return action('work-knowledge-write', title, context.toString(), index === 0 ? 'primary' : 'secondary');
+  }).join('');
+  const list = textLink(link('knowledge', query), site ? 'ค้นบทเรียนด้วยรหัสไซต์' : 'ดูทั้งหมดในคลังความรู้');
+  return `<section class="panel work-knowledge" aria-labelledby="work-knowledge-title">
+    <header class="panelhead"><h2 id="work-knowledge-title">${icon('document')}${copy.title}</h2>${list}</header>
+    <div class="section-body">
+      ${site ? `<p class="work-knowledge-site">ไซต์ ${esc(site.site_code)} · ${esc(site.name)}</p>` : ''}
+      <p class="sub">${copy.context}</p>
+      <div class="row-actions">${create}</div>
+      <div id="work-knowledge-posts" data-query="${esc(query.toString())}">
+        ${knowledgeLoading('กำลังโหลดเรื่องที่แชร์ล่าสุด…')}
+      </div>
+    </div>
+  </section>`;
+}
+
+function workKnowledgePosts({ posts }, query) {
+  if (!posts.length) return empty('ยังไม่มีบทเรียนที่ตรงกับรายการนี้');
+  return `<div class="knowledge-card-grid">${posts.slice(0, 3)
+    .map((post) => knowledgeCard(post, 'knowledge', query, 'h3')).join('')}</div>`;
+}
+
+function openWorkKnowledge(value) {
+  const params = new URLSearchParams(value);
+  const source = params.get('source');
+  const type = params.get('type');
+  if (!Object.hasOwn(workKnowledgeCopy, source) ||
+    !workKnowledgeCopy[source].actions.some(([allowed]) => allowed === type)) return;
+  const site = source === 'ctc' && state.sites.find((item) => item.id === params.get('site'));
+  knowledgeEditor({ source, context: site ? 'ไซต์ ' + site.site_code : '' }, type);
+}
+
+function recentKnowledge({ posts }) {
+  const list = posts.slice(0, 3).map((post) => knowledgeCard(post, 'knowledge', new URLSearchParams(), 'h3'));
+  if (!list.length) {
+    return panel('แชร์ล่าสุด', empty('ยังไม่มีโพสต์ที่เผยแพร่ ลองแชร์สิ่งที่ทีมจะนำไปใช้ต่อได้', true), '', 'document');
+  }
+  return `<section aria-labelledby="knowledge-recent-title">
+    <div class="knowledge-section-header"><h2 id="knowledge-recent-title">แชร์ล่าสุด</h2>
+      ${textLink(link('knowledge'), 'ไปที่คลังความรู้')}</div>
+    <div class="knowledge-card-grid">${list.join('')}</div>
+  </section>`;
+}
+
+function knowledgeView(page, params) {
+  if (params.has('id')) {
+    return `<div id="knowledge-content">${heading('กำลังโหลดโพสต์…', '', textLink(knowledgeBack(page, params), 'กลับไปยังรายการ'))}</div>`;
+  }
+  const title = pages.find(([id]) => id === page)[2];
+  const help = {
+    knowledge: 'ค้นวิธีทำงาน งานทดลอง และบทเรียนที่เพื่อนร่วมทีมแชร์',
+    aar: 'บทเรียนจากการทบทวนหลังจบงาน (After Action Review)',
+    'my-knowledge': 'ดูและแก้ไขฉบับร่างหรือโพสต์ที่คุณเผยแพร่',
+  };
+  return heading(title, help[page], shareKnowledge(page === 'aar' ? 'aar' : ''), '', page === 'aar' ? 'aar' : '') +
+    `<div id="knowledge-content">${knowledgeLoading('กำลังโหลดคลังความรู้…')}</div>`;
+}
+
+function knowledgeDetailLink(page, params, id) {
+  const next = new URLSearchParams(params);
+  next.set('id', id);
+  return link(page, next);
+}
+
+function knowledgeBack(page, params) {
+  const next = new URLSearchParams(params);
+  next.delete('id');
+  return link(page, next);
+}
+
+function knowledgeTags(tags) {
+  return tags.length ? `<ul class="knowledge-tags" aria-label="แท็ก">${tags.map((tag) =>
+    `<li><a href="${esc(link('knowledge', { tag }))}">${esc(tag)}</a></li>`).join('')}</ul>` : '';
+}
+
+function knowledgePerson(id, name) {
+  return id ? `<a href="${esc(link('knowledge', { author: id }))}">${esc(name)}</a>` : esc(name);
+}
+
+function knowledgeCard(post, page, params, titleTag = 'h2') {
+  return `<article class="knowledge-card">
+    <div class="knowledge-card-labels">
+      ${pill(knowledgeTypeLabel(post.type), knowledgeTypeColors[post.type])}
+      ${post.source ? pill(post.source.toUpperCase()) : ''}
+      ${post.status === 'published' ? '' : pill(...knowledgeStatus[post.status])}
+    </div>
+    <${titleTag}><a href="${esc(knowledgeDetailLink(page, params, post.id))}">${esc(post.title)}</a></${titleTag}>
+    ${post.summary ? `<p class="knowledge-summary">${esc(post.summary)}</p>` : ''}
+    ${knowledgeTags(post.tags)}
+    <p class="knowledge-meta">โดย ${knowledgePerson(post.author_id, post.author_name)} · แก้ไข ${esc(dateLabel(post.updated_at))}</p>
+  </article>`;
+}
+
+function knowledgeFilter(name, title, value, choices, placeholder) {
+  return `<div class="knowledge-filter"><label for="knowledge-${name}">${esc(title)}</label>
+    <select id="knowledge-${name}" name="${name}">${options(choices, value, placeholder || '')}</select></div>`;
+}
+
+function knowledgeFilters(data, page, params) {
+  const archived = params.get('status') === 'archived';
+  const clearParams = archived ? { status: 'archived' } : params.has('saved') ? { saved: 1 } : {};
+  const tags = [...data.tags];
+  const selectedTag = params.get('tag');
+  if (selectedTag && !tags.includes(selectedTag)) tags.push(selectedTag);
+  const authors = state.members.map((member) => [member.id, member.display_name]);
+  const selectedAuthor = params.get('author');
+  if (selectedAuthor && !authors.some(([id]) => id === selectedAuthor)) {
+    const author = data.posts.find((post) => post.author_id === selectedAuthor);
+    authors.push([selectedAuthor, author?.author_name || 'ผู้แชร์ที่เลือก']);
+  }
+  return `<form class="knowledge-filters" data-knowledge-search="${page}" role="search">
+    <div class="knowledge-search-row">${knowledgeSearchField(params.get('q') || '')}
+      <button type="submit" class="btn primary">ค้นหา</button></div>
+    <div class="knowledge-filter-row">
+      ${page === 'aar' ? '<p class="knowledge-fixed-type">ประเภท <strong>AAR</strong></p>' :
+        knowledgeFilter('type', 'ประเภท', params.get('type'), knowledgeTypeOptions, 'ทุกประเภท')}
+      ${knowledgeFilter('tag', 'แท็ก', selectedTag, tags.map((tag) => [tag, tag]), 'ทุกแท็ก')}
+    </div>
+    <details class="knowledge-secondary-filters"${(params.has('source') || selectedAuthor) ? ' open' : ''}>
+      <summary>ตัวกรองเพิ่มเติม</summary>
+      <div class="knowledge-filter-row">
+        ${knowledgeFilter('source', 'ที่มา', params.get('source'), knowledgeSourceOptions, 'ทุกที่มา')}
+        ${page === 'my-knowledge' ? '' : knowledgeFilter('author', 'ผู้แชร์', selectedAuthor, authors, 'ทุกคน')}
+      </div>
+    </details>
+    ${archived ? hidden('status', 'archived') : ''}
+    ${params.has('month') ? hidden('month', params.get('month')) : ''}
+    ${params.has('saved') ? hidden('saved', '1') : ''}
+    <div class="knowledge-filter-actions">
+      ${knowledgeActiveFilters(page, params, authors, clearParams)}
+      <button type="submit" class="btn secondary">ใช้ตัวกรอง</button>
+    </div>
+  </form>`;
+}
+
+function knowledgeActiveFilters(page, params, authors, clearParams) {
+  const pieces = [
+    ['q', 'คำค้น', params.get('q')],
+    ['type', 'ประเภท', page === 'aar' ? null : knowledgeTypes[params.get('type')]?.[0]],
+    ['tag', 'แท็ก', params.get('tag')],
+    ['source', 'ที่มา', knowledgeSourceOptions.find(([key]) => key === params.get('source'))?.[1]],
+    ['author', 'ผู้แชร์', authors.find(([id]) => id === params.get('author'))?.[1]],
+    ['month', 'เดือนที่เผยแพร่', validMonth(params.get('month')) && monthTitle(params.get('month'))],
+  ].filter(([, , value]) => value);
+  if (!pieces.length) return '';
+  return `<ul class="knowledge-active-filters" aria-label="ตัวกรองที่ใช้อยู่">${pieces.map(([key, name, value]) => {
+    const next = new URLSearchParams(params);
+    next.delete(key);
+    next.delete('page');
+    return `<li><a href="${esc(link(page, next))}" aria-label="ลบ${esc(name)} ${esc(value)}">
+      ${esc(name)} ${esc(value)} <span aria-hidden="true">×</span></a></li>`;
+  }).join('')}<li>${textLink(link(page, clearParams), 'ล้างตัวกรอง')}</li></ul>`;
+}
+
+function knowledgeAdminTools(page, params) {
+  if (state.user.role !== 'admin' || page !== 'knowledge') return '';
+  return `<div class="row-actions knowledge-admin">
+    ${params.get('status') === 'archived' ? textLink(link('knowledge'), 'ดูโพสต์ที่เผยแพร่') :
+      textLink(link('knowledge', { status: 'archived' }), 'ดูโพสต์ที่จัดเก็บ')}
+    ${action('knowledge-merge', 'รวมแท็ก')}
+  </div>`;
+}
+
+function knowledgePagination(data, page, params) {
+  const current = data.page;
+  const last = Math.ceil(data.total / data.per_page);
+  if (current <= 1 && last <= 1) return '';
+  const pageLink = (value, title) => {
+    const next = new URLSearchParams(params);
+    next.set('page', value);
+    return buttonLink(link(page, next), title);
+  };
+  return `<nav class="knowledge-pagination" aria-label="หน้าผลค้นหา">
+    ${current > 1 ? pageLink(Math.min(current - 1, last || 1), 'หน้าก่อน') : ''}<span>หน้า ${esc(current)}</span>
+    ${current < last ? pageLink(current + 1, 'หน้าถัดไป') : ''}</nav>`;
+}
+
+function knowledgeList(data, page, params) {
+  const active = ['q', 'type', 'tag', 'source', 'author', 'month'].some((key) => params.has(key));
+  const archived = params.get('status') === 'archived';
+  const query = params.get('q');
+  const saved = params.has('saved');
+  const emptyMessage = active ? (query ? `ไม่พบโพสต์สำหรับ “${query}”` : 'ไม่พบโพสต์ที่ตรงกับตัวกรอง') :
+    saved ? 'ยังไม่มีโพสต์ที่บันทึกไว้ เปิดโพสต์แล้วเลือกบันทึกไว้อ่าน' :
+    archived ? 'ยังไม่มีโพสต์ที่จัดเก็บ' :
+      page === 'aar' ? 'ยังไม่มีบทเรียน AAR ลองแชร์บทเรียนจากงานล่าสุดของคุณ' :
+        'ยังไม่มีโพสต์ในรายการนี้ ลองแชร์เรื่องแรกของคุณ';
+  return knowledgeFilters(data, page, params) + knowledgeAdminTools(page, params) +
+    (page === 'knowledge' && !archived && !saved ? topicMapShell() : '') +
+    `<div class="knowledge-list-heading">
+      ${archived ? '<h2>โพสต์ที่จัดเก็บ</h2>' : saved ? '<h2>โพสต์ที่บันทึกไว้</h2>' : ''}
+      <p class="result-count" role="status">${esc(data.total)} รายการ</p>
+      ${page !== 'knowledge' || archived ? '' : saved ? textLink(link('knowledge'), 'ดูโพสต์ทั้งหมด') :
+        textLink(link('knowledge', { saved: 1 }), 'ดูที่บันทึกไว้')}
+    </div>
+    ${data.posts.length ? `<div class="knowledge-list">${data.posts.map((post) => knowledgeCard(post, page, params)).join('')}</div>` :
+      `<div class="knowledge-empty">${empty(emptyMessage, true)}</div>`}
+    ${knowledgePagination(data, page, params)}
+    ${data.recommended?.length ? knowledgeRecommendations(data.recommended) : ''}`;
+}
+
+function knowledgeRecommendations(people) {
+  return `<section class="panel knowledge-recommendations" aria-labelledby="knowledge-recommendations-title">
+    <header class="panelhead"><h2 id="knowledge-recommendations-title">${icon('team')}คนที่น่าลองสอบถาม</h2></header>
+    <ul>${people.map((person) => `<li><strong>${knowledgePerson(person.id, person.name)}</strong>
+      <p>${esc(person.reason)}</p></li>`).join('')}</ul></section>`;
+}
+
+function knowledgeOriginalLinks(links) {
+  const entries = links.filter((url) => {
+    try { return ['https:', 'http:'].includes(new URL(url).protocol); } catch { return false; }
+  });
+  if (!entries.length) return '';
+  return `<section class="knowledge-detail-section"><h2>ลิงก์ต้นฉบับ</h2>
+    <ul class="knowledge-originals">${entries.map((url, index) => {
+      const demoSource = state.demo && url === 'https://example.com/baai/aar-power-bi';
+      const label = demoSource ? 'เอกสารต้นฉบับตัวอย่าง' : new URL(url).hostname;
+      return `<li><a href="${esc(demoSource ? '/demo-sources/aar-power-bi' : url)}" target="_blank" rel="noopener noreferrer">${icon('external-link')}
+        <span>เปิดเอกสารต้นฉบับ${entries.length > 1 ? ` ${index + 1}` : ''}<small>${esc(label)} · เปิดในแท็บใหม่</small></span>
+      </a></li>`;
+    }).join('')}</ul></section>`;
+}
+
+function knowledgeReading(post) {
+  if (!post.body) return '<p class="sub">ฉบับร่างนี้ยังไม่มีเนื้อหา</p>';
+  const paragraphs = post.body.trim().split(/\n\s*\n/u);
+  const prose = (copy) => `<p class="knowledge-prose">${esc(copy)}</p>`;
+  const nextStep = (copy) => `<section class="knowledge-next-step">
+    <h3>สิ่งที่ควรทำครั้งหน้า</h3>${prose(copy)}</section>`;
+  const content = paragraphs.map((paragraph, index) => {
+    if (post.type !== 'aar') return prose(paragraph);
+    const heading = /^สิ่งที่ควรทำครั้งหน้า(?:[ \t]*[:：][ \t]*|\n)([\s\S]+)$/u.exec(paragraph);
+    if (heading) return nextStep(heading[1].trim());
+
+    // Older AARs may end with an action sentence rather than a separate heading.
+    if (index === paragraphs.length - 1) {
+      const marker = /(?:^|[ \t]+)(ครั้งต่อไป(?:ให้|จะ|ควร)|ครั้งหน้า(?:ให้|จะ|ควร))/u.exec(paragraph);
+      if (marker) {
+        const start = marker.index + marker[0].length - marker[1].length;
+        const preceding = paragraph.slice(0, start).trim();
+        return (preceding ? prose(preceding) : '') + nextStep(paragraph.slice(start).trim());
+      }
+    }
+    return prose(paragraph);
+  }).join('');
+  return `<section class="knowledge-detail-section">
+    <h2>${post.type === 'aar' ? 'บทเรียนจากการทบทวนงาน' : 'เนื้อหา'}</h2>${content}
+  </section>`;
+}
+
+// Related posts share at least one tag; each card says which.
+async function loadRelatedKnowledge(post, sequence) {
+  try {
+    const found = new Map();
+    for (const tag of post.tags.slice(0, 8)) {
+      const { posts } = await request('/api/knowledge?' + new URLSearchParams({ tag }));
+      if (sequence !== routeRender) return;
+      for (const item of posts) {
+        if (item.id !== post.id) found.set(item.id, item);
+      }
+    }
+    const candidates = [...found.values()].map((item) => ({ ...item, shared: item.tags.filter((tag) => post.tags.includes(tag)) }))
+      .sort((a, b) => b.shared.length - a.shared.length).slice(0, 3);
+    const container = document.getElementById('knowledge-related');
+    if (container && candidates.length) container.innerHTML = relatedKnowledge(candidates);
+  } catch {
+    // Related content is optional and already has a direct link through the post tags.
+  }
+}
+
+function relatedKnowledge(candidates) {
+  const tag = candidates[0].shared[0];
+  return `<section class="knowledge-related" aria-labelledby="knowledge-related-heading">
+    <div class="knowledge-section-header">
+      <h2 id="knowledge-related-heading">เรื่องที่เกี่ยวข้อง</h2>
+      ${tag ? textLink(link('knowledge', { tag }), 'ดูทั้งหมดในแท็ก ' + tag) : ''}
+    </div>
+    <div class="knowledge-card-grid">${candidates.map((post) => `<div class="related-item">
+      ${post.shared.length ? `<p class="sub">เชื่อมด้วยแท็ก ${esc(post.shared.join(', '))}</p>` : ''}
+      ${knowledgeCard(post, 'knowledge', new URLSearchParams(), 'h3')}</div>`).join('')}</div>
+  </section>`;
+}
+
+function knowledgeDetail(post, page, params) {
+  const editable = post.author_id === state.user.id && post.status !== 'archived';
+  const archivable = state.user.role === 'admin' && post.status === 'published';
+  const author = knowledgePerson(post.author_id, post.author_name);
+  return `${textLink(knowledgeBack(page, params), '← กลับไปยังรายการ')}
+    <article class="knowledge-detail">
+      <header class="knowledge-detail-header">
+        <div class="knowledge-card-labels">${pill(knowledgeTypeLabel(post.type), knowledgeTypeColors[post.type])}
+          ${post.source ? pill(post.source.toUpperCase()) : ''}${pill(...knowledgeStatus[post.status])}</div>
+        <h1 tabindex="-1">${esc(post.title)}</h1>
+        ${post.summary ? `<p class="knowledge-detail-summary">${esc(post.summary)}</p>` : ''}
+        <div class="knowledge-quick-info">
+          <section class="knowledge-detail-section"><h2>ผู้ติดต่อที่แนะนำ</h2>
+            <p>${post.contact_name ? knowledgePerson(post.contact_id, post.contact_name) : author}</p>
+            <small>${post.contact_id === post.author_id ? 'ผู้แชร์โพสต์นี้' :
+              post.contact_name ? `ผู้แชร์ ${author}` : 'เริ่มสอบถามจากผู้แชร์'}</small>
+            ${post.status === 'published' ? action('ask-author', 'ถามผู้แชร์ในความคิดเห็น') : ''}
+          </section>
+          ${knowledgeOriginalLinks(post.links)}
+        </div>
+        ${knowledgeTags(post.tags)}
+        ${knowledgeReactions(post)}
+        ${postRoute(post)}
+        <div data-evidence="knowledge:${esc(post.id)}"></div>
+        ${editable || archivable ? `<div class="row-actions">
+          ${editable ? action('knowledge-edit', 'แก้ไขโพสต์', post.id) : ''}
+          ${archivable ? action('knowledge-archive', 'จัดเก็บโพสต์', post.id) : ''}
+        </div>` : ''}
+      </header>
+      <div class="knowledge-detail-layout">
+        <div class="knowledge-detail-body">
+          ${post.context ? `<section class="knowledge-detail-section"><h2>บริบทโครงการหรือรหัสไซต์</h2><p class="knowledge-prose">${esc(post.context)}</p></section>` : ''}
+          ${knowledgeReading(post)}
+          ${post.business_idea ? `<section class="knowledge-detail-section"><h2>ไอเดียต่อยอดเชิงธุรกิจ</h2><p class="knowledge-prose">${esc(post.business_idea)}</p></section>` : ''}
+          ${post.archive_reason ? `<section class="knowledge-detail-section"><h2>เหตุผลที่จัดเก็บ</h2><p class="knowledge-prose">${esc(post.archive_reason)}</p></section>` : ''}
+        </div>
+        <aside class="knowledge-detail-people" aria-label="ข้อมูลการเผยแพร่">
+          <section class="knowledge-detail-section"><h2>ข้อมูลการเผยแพร่</h2>
+            <dl class="knowledge-dates">
+              ${description('สร้างเมื่อ', timeLabel(post.created_at))}
+              ${description('เผยแพร่เมื่อ', timeLabel(post.published_at))}
+              ${description('แก้ไขล่าสุด', timeLabel(post.updated_at))}
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </article>
+    ${knowledgeComments(post)}
+    ${post.status === 'published' && post.tags.length ? '<div id="knowledge-related"></div>' : ''}`;
+}
+
+function knowledgeArchive(post) {
+  formDialog('จัดเก็บโพสต์', post.title,
+    hidden('version', post.updated_at) + field('reason', 'เหตุผลที่จัดเก็บ', '', { type: 'textarea', max: 500 }),
+    '/api/knowledge/' + encodeURIComponent(post.id) + '/archive', 'knowledge-archive', {
+      submit: '<button type="submit" class="btn primary">จัดเก็บโพสต์</button>',
+    });
+}
+
+async function knowledgeMergeTags() {
+  const lists = await Promise.all([request('/api/knowledge'), request('/api/knowledge?status=archived')]);
+  return [...new Set(lists.flatMap((list) => list.tags))].sort((a, b) => a.localeCompare(b, 'th'));
+}
+
+function knowledgeMerge(tags) {
+  if (tags.length < 2) {
+    showNotice('ต้องมีแท็กในโพสต์ที่เผยแพร่หรือจัดเก็บอย่างน้อย 2 แท็กจึงจะรวมได้');
+    return;
+  }
+  const choices = tags.map((tag) => [tag, tag]);
+  formDialog('รวมแท็ก', 'ย้ายโพสต์ไปยังแท็กปลายทาง สมาชิกยังค้นด้วยชื่อแท็กเดิมได้',
+    select('from', 'แท็กที่จะรวม', '', choices, { placeholder: 'เลือกแท็กเดิม' }) +
+    select('to', 'แท็กปลายทาง', '', choices, { placeholder: 'เลือกแท็กปลายทาง' }),
+    '/api/knowledge/tags/merge', 'knowledge-merge', {
+      submit: '<button type="submit" class="btn primary">รวมแท็ก</button>',
+    });
+}
+
+function knowledgeMetrics(data) {
+  return `<section class="panel knowledge-metrics" aria-labelledby="knowledge-metrics-title">
+    <header class="panelhead"><h2 id="knowledge-metrics-title">${icon('dashboard')}ภาพรวมการแชร์ความรู้</h2></header>
+    <div class="section-body"><p>${textLink(link('knowledge'), `เผยแพร่แล้ว ${data.total} โพสต์`)}</p>
+      <ul>${knowledgeTypeOptions.map(([type, name]) => {
+        const total = data.by_type.find((item) => item.type === type)?.total || 0;
+        return `<li>${textLink(link(type === 'aar' ? 'aar' : 'knowledge', type === 'aar' ? {} : { type }), `${name} ${total}`)}</li>`;
+      }).join('')}</ul></div></section>`;
+}

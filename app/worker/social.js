@@ -1,0 +1,118 @@
+const publishedPost = `EXISTS (
+  SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status='published'
+)`;
+const reactionTables = { like: 'knowledge_likes', bookmark: 'knowledge_bookmarks' };
+const commentLimit = 200;
+
+async function requirePublishedPost(db, user, id) {
+  if (!await first(db, `SELECT 1 WHERE ${publishedPost}`, user.team_id, id)) notFound();
+}
+
+async function readKnowledgeSocial(db, user, postId) {
+  const post = [user.team_id, postId];
+  const [summary, comments] = await Promise.all([
+    first(db, `SELECT
+      (SELECT COUNT(*) FROM knowledge_likes WHERE team_id=? AND post_id=?) AS like_count,
+      EXISTS (SELECT 1 FROM knowledge_likes WHERE team_id=? AND post_id=? AND user_id=?) AS liked,
+      EXISTS (SELECT 1 FROM knowledge_bookmarks WHERE team_id=? AND post_id=? AND user_id=?) AS bookmarked`,
+    ...post, ...post, user.id, ...post, user.id),
+    all(db, `SELECT * FROM (
+        SELECT c.id,c.author_id,u.display_name AS author_name,c.body,c.created_at,c.updated_at
+        FROM knowledge_comments c JOIN users u ON u.id=c.author_id
+        WHERE c.team_id=? AND c.post_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT ?
+      ) ORDER BY created_at,id`, ...post, commentLimit),
+  ]);
+  return {
+    like_count: summary.like_count, liked: Boolean(summary.liked),
+    bookmarked: Boolean(summary.bookmarked), comments,
+  };
+}
+
+async function setKnowledgeReaction(db, user, now, postId, kind, body) {
+  const enabled = choice(body.enabled, [true, false], 'สถานะ');
+  await requirePublishedPost(db, user, postId);
+  const table = reactionTables[kind];
+  if (enabled) {
+    await db.prepare(`INSERT INTO ${table}(team_id,post_id,user_id,created_at)
+      SELECT ?,?,?,? WHERE ${publishedPost} AND ${actorAllowed()}
+      ON CONFLICT(team_id,post_id,user_id) DO NOTHING`)
+      .bind(user.team_id, postId, user.id, now, user.team_id, postId, ...actorBindings(user)).run();
+  } else {
+    await db.prepare(`DELETE FROM ${table} WHERE team_id=? AND post_id=? AND user_id=? AND ${actorAllowed()}`)
+      .bind(user.team_id, postId, user.id, ...actorBindings(user)).run();
+  }
+  await requireActor(db, user);
+  return { enabled };
+}
+
+const commentText = (body) => textField(body.body, 'ความคิดเห็น', 2000);
+
+// Written only when the comment matches `condition` at this point in the batch.
+function commentAudit(db, user, action, commentId, now, condition, ...bindings) {
+  return db.prepare(`INSERT INTO audit_events(id,team_id,actor_id,action,target_id,details,created_at)
+    SELECT ?,?,?,?,?,NULL,?
+    WHERE EXISTS (SELECT 1 FROM knowledge_comments WHERE team_id=? AND id=?${condition})`)
+    .bind(crypto.randomUUID(), user.team_id, user.id, action, commentId, now, user.team_id, commentId, ...bindings);
+}
+
+async function addKnowledgeComment(db, user, now, postId, body) {
+  const text = commentText(body);
+  await requirePublishedPost(db, user, postId);
+  const id = crypto.randomUUID();
+  const [saved] = await db.batch([
+    db.prepare(`INSERT INTO knowledge_comments(id,team_id,post_id,author_id,body,created_at,updated_at)
+      SELECT ?,?,?,?,?,?,? WHERE ${publishedPost} AND ${actorAllowed()}`)
+      .bind(id, user.team_id, postId, user.id, text, now, now, user.team_id, postId, ...actorBindings(user)),
+    commentAudit(db, user, 'knowledge.comment.add', id, now, ''),
+  ]);
+  if (!saved.meta.changes) {
+    await requireActor(db, user);
+    conflict();
+  }
+  return { id };
+}
+
+async function findKnowledgeComment(db, user, id) {
+  const comment = await first(db, `SELECT c.author_id,c.updated_at FROM knowledge_comments c
+    JOIN knowledge_posts p ON p.team_id=c.team_id AND p.id=c.post_id AND p.status='published'
+    WHERE c.team_id=? AND c.id=?`, user.team_id, id);
+  if (!comment) notFound();
+  return comment;
+}
+
+async function editKnowledgeComment(db, user, now, id, body) {
+  const comment = await findKnowledgeComment(db, user, id);
+  if (comment.author_id !== user.id) forbidden();
+  if (textField(body.version, 'เวอร์ชันข้อมูล', 64) !== comment.updated_at) conflict();
+  const when = afterVersion(now, comment.updated_at);
+  const [saved] = await db.batch([
+    db.prepare(`UPDATE knowledge_comments SET body=?,updated_at=?
+      WHERE team_id=? AND id=? AND author_id=? AND updated_at=? AND ${actorAllowed()}`)
+      .bind(commentText(body), when, user.team_id, id, user.id, comment.updated_at, ...actorBindings(user)),
+    commentAudit(db, user, 'knowledge.comment.edit', id, when, ' AND updated_at=?', when),
+  ]);
+  if (!saved.meta.changes) {
+    await requireActor(db, user);
+    conflict();
+  }
+  return { id };
+}
+
+async function deleteKnowledgeComment(db, user, now, id) {
+  const comment = await findKnowledgeComment(db, user, id);
+  const moderating = comment.author_id !== user.id;
+  if (moderating && user.role !== 'admin') forbidden();
+  const role = moderating ? 'admin' : undefined;
+  // The audit row goes first, while the comment still exists.
+  const [, deleted] = await db.batch([
+    commentAudit(db, user, 'knowledge.comment.delete', id, now, ` AND ${actorAllowed(role)}`,
+      ...actorBindings(user, role)),
+    db.prepare(`DELETE FROM knowledge_comments WHERE team_id=? AND id=? AND ${actorAllowed(role)}`)
+      .bind(user.team_id, id, ...actorBindings(user, role)),
+  ]);
+  if (!deleted.meta.changes) {
+    await requireActor(db, user, role);
+    notFound();
+  }
+  return { id };
+}

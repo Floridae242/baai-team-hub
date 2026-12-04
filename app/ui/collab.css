@@ -1,0 +1,26 @@
+.topic-space .panelhead { flex-wrap: wrap; gap: 8px; }
+.topic-tabs { padding: 10px 18px 0; flex-wrap: wrap; }
+.topic-card { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.topic-prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.topic-thread, .topic-history, .notice-list, .check-lines { list-style: none; margin: 8px 0; padding: 0; }
+.topic-comment, .topic-history li, .notice-list li { padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.topic-reply { margin-left: 22px; padding-left: 12px; border-left: 3px solid #cbb9ee; }
+.is-target { outline: 3px solid var(--baai-focus); outline-offset: 2px; background: #f6f1ff; }
+.topic-space h3 { margin-top: 14px; }
+.mention { font-weight: 700; }
+.check-line { background: none; border: 0; padding: 6px 0; text-align: left; font: inherit; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.notice-list li.unread { border-left: 4px solid var(--baai-brand); padding-left: 10px; }
+.notice-list a span { display: block; }
+.bell { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.bell-count { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--baai-danger); color: #fff; font-size: .78rem; font-weight: 700; text-align: center; }
+.latest-version { margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; }
+.site-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px; }
+@media (max-width: 760px) { .bell span.bell-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.cal-task { border-left-color: var(--baai-brand); border-left-style: double; border-left-width: 5px; }
+.cal-people { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+/* The bell sits beside the brand, so it never covers the controls that follow. */
+.topbar .bell { margin-left: auto; }
+@media (max-width: 760px) { .topbar .bell { min-height: 36px; padding: 2px 10px; } }
+.topic-space { margin-block: 16px; }
+.topic-space button.textbtn { background: none; border: 0; }
+.cal-people { flex: 1 0 100%; grid-column: 1 / -1; }

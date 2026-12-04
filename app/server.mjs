@@ -1,0 +1,126 @@
+// Runs the built application on Node.js with PostgreSQL, for Azure App Service or Container Apps.
+import http from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { createPostgres } from './db/adapter.mjs';
+import { databaseOptions } from './db/config.mjs';
+import worker from './dist/server/index.js';
+
+// Only these reach the application. `sites` and demo modes trust the caller, and Google sign-in skips the
+// employee check, so none of them is offered here.
+const applicationSettings = [
+  'BAAI_AUTH_MODE', 'BAAI_PUBLIC_ORIGIN', 'BAAI_SESSION_SECRET', 'BAAI_BOOTSTRAP_ADMIN_SUBJECT', 'TEAM_SLUG',
+  'ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET',
+  'ZG_HUB_API_KEY', 'ZG_HUB_CM_ENABLED', 'BAAI_SUPPORT_CONTACT', 'BAAI_ENVIRONMENT',
+];
+
+function publicOrigin(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    url = null;
+  }
+  const secure = url?.protocol === 'https:' || (url?.protocol === 'http:' && url.hostname === 'localhost');
+  if (!secure || url.href !== url.origin + '/') {
+    throw new Error('BAAI_PUBLIC_ORIGIN must be an HTTPS origin without a path (http://localhost for local checks).');
+  }
+  return url.origin;
+}
+
+// A fixed one-minute window per signed-in person, kept in this instance's memory.
+// Returns 0 when the write may go ahead, otherwise the seconds left to wait.
+export function createWriteLimiter(perMinute, clock = Date.now) {
+  const windows = new Map();
+  let nextSweep = 0;
+  return (key) => {
+    const now = clock();
+    if (now >= nextSweep) {
+      for (const [id, window] of windows) if (now >= window.ends) windows.delete(id);
+      nextSweep = now + 60000;
+    }
+    let window = windows.get(key);
+    if (!window || now >= window.ends) windows.set(key, window = { ends: now + 60000, used: 0 });
+    window.used += 1;
+    return window.used <= perMinute ? 0 : Math.ceil((window.ends - now) / 1000);
+  };
+}
+
+export function serverConfig(env) {
+  const mode = env.BAAI_AUTH_MODE || 'entra';
+  if (mode !== 'entra') throw new Error('BAAI_AUTH_MODE must be entra (or left unset).');
+  // Uploads stay off until IT has agreed how files are checked for malware and kept.
+  const uploads = env.BAAI_FILE_UPLOADS || 'off';
+  if (uploads !== 'on' && uploads !== 'off') throw new Error('BAAI_FILE_UPLOADS must be on or off.');
+  const origin = publicOrigin(env.BAAI_PUBLIC_ORIGIN);
+  const { ssl, connectionString } = databaseOptions(env);
+  const workerEnv = { ...Object.fromEntries(applicationSettings.filter((name) => env[name]).map((name) => [name, env[name]])),
+    BAAI_FILE_UPLOADS: uploads };
+  const writesPerMinute = Number(env.BAAI_WRITE_LIMIT_PER_MINUTE || 60);
+  if (!Number.isInteger(writesPerMinute) || writesPerMinute < 1) {
+    throw new Error('BAAI_WRITE_LIMIT_PER_MINUTE must be a whole number above 0.');
+  }
+  return { origin, mode, workerEnv, ssl, connectionString, writesPerMinute, port: Number(env.PORT || 8080) };
+}
+
+async function forward(req, res, origin, workerEnv, application) {
+  const requestId = res.getHeader('x-request-id');
+  // Only a path is accepted; Host and absolute request targets never choose the origin.
+  if (!req.url.startsWith('/')) return res.writeHead(400).end();
+  if (!['GET', 'HEAD', 'POST'].includes(req.method)) return res.writeHead(405).end();
+  const headers = new Headers(req.headers);
+  headers.delete('oai-authenticated-user-id');
+  const response = await application.fetch(new Request(origin + req.url, {
+    method: req.method,
+    headers,
+    ...(req.method === 'POST' ? { body: Readable.toWeb(req), duplex: 'half' } : {}),
+  }), workerEnv);
+  // One line per failure: enough to match a report to a log, never a body, query, cookie or token.
+  if (response.status >= 500) logFailure(requestId, req, response.status);
+  const responseHeaders = Object.fromEntries(response.headers);
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) responseHeaders['set-cookie'] = cookies;
+  res.writeHead(response.status, responseHeaders);
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+const logFailure = (requestId, req, status, error) => console.error(JSON.stringify({
+  time: new Date().toISOString(), request_id: requestId, method: req.method, path: req.url.split('?')[0], status,
+  ...(error ? { error } : {}),
+}));
+
+export function createServer(env, { database, application = worker } = {}) {
+  const { origin, workerEnv, ssl, connectionString, writesPerMinute } = serverConfig(env);
+  const writeLimit = createWriteLimiter(writesPerMinute);
+  const DB = database ?? createPostgres({ connectionString, ssl });
+  const server = http.createServer((req, res) => {
+    res.setHeader('x-request-id', randomUUID());
+    forward(req, res, origin, { ...workerEnv, DB, writeLimit }, application).catch((error) => {
+      logFailure(res.getHeader('x-request-id'), req, 500, error.name);
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'ระบบขัดข้อง กรุณาลองอีกครั้ง' }));
+    });
+  });
+  // A database passed in belongs to the caller.
+  if (!database) server.on('close', () => DB.close().catch(() => {}));
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const { port, mode, origin } = serverConfig(process.env);
+    const server = createServer(process.env);
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, () => {
+        server.close(() => process.exit(0));
+        server.closeIdleConnections();
+        setTimeout(() => process.exit(0), 10000).unref();
+      });
+    }
+    server.listen(port, '0.0.0.0', () => console.log(`BAAI Team Hub (${mode}) on port ${port} for ${origin}`));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

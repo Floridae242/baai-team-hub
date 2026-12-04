@@ -1,0 +1,26 @@
+:root {
+  --baai-brand: #624BB0;
+  --baai-brand-strong: #292242;
+  --baai-accent: #FFB992;
+  --baai-mint: #D9F6ED;
+  --baai-lavender: #A799F5;
+  --baai-cream: #FFF2DE;
+  --baai-ink: #292242;
+  --baai-muted: #625873;
+  --baai-canvas: #F7F4FF;
+  --baai-surface: #FFFFFF;
+  --baai-border: #E0D8F5;
+  --baai-success: #23634C;
+  --baai-warning: #824B20;
+  --baai-danger: #A33753;
+  --baai-pending: #5C536E;
+  --baai-focus: #624BB0;
+  --baai-space-1: 4px;
+  --baai-space-2: 8px;
+  --baai-space-3: 12px;
+  --baai-space-4: 16px;
+}
+.baai-icon { image-rendering: pixelated; display: inline-block; inline-size: 1.5rem; block-size: 1.5rem; vertical-align: middle; object-fit: contain; }
+.baai-mascot { image-rendering: pixelated; display: block; inline-size: min(100%, 14rem); block-size: auto; }
+.baai-icon-button { display: inline-grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; }
+.baai-icon-button:focus-visible { outline: 2px solid var(--baai-focus); outline-offset: 3px; }

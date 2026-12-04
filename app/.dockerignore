@@ -1,0 +1,9 @@
+# The build only needs sources. Local databases, settings and notes never enter an image.
+.local
+node_modules
+dist
+work
+tests
+docs
+**/*.env
+**/.env*

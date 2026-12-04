@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>เอกสารต้นฉบับตัวอย่าง · ตรวจยอดขายด้วย Power BI และ DAX</title>
+  <link rel="stylesheet" href="/assets/team-hub.css">
+</head>
+<body>
+  <main class="content">
+    <p class="banner">เอกสารและตัวเลขสมมติสำหรับทดสอบ BAAI Team Hub</p>
+    <article class="panel section-body">
+      <h1>แบบบันทึกการกระทบยอดก่อนส่งแดชบอร์ด</h1>
+      <p>ทดสอบรายงาน Power BI ของไซต์สมมติ CTC-01 ด้วยยอดขายสุทธิแยกตามสาขาและวันที่</p>
+      <div class="matrixwrap">
+        <table>
+          <caption>กรณีทดสอบจากข้อมูลสมมติ</caption>
+          <thead><tr><th scope="col">กรณี</th><th scope="col">ยอดต้นทาง</th><th scope="col">รายงานก่อนแก้</th><th scope="col">รายงานหลังแก้</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">สาขา A วันที่มีรายการคืน</th><td>760</td><td>1,000</td><td>760</td></tr>
+            <tr><th scope="row">สาขา B วันที่ไม่มียอดขาย</th><td>0</td><td>0</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>วิธีตรวจซ้ำ</h2>
+      <ol>
+        <li>เทียบยอดสุทธิและจำนวนรายการกับข้อมูลต้นทางที่ใช้วันตัดรอบเดียวกัน</li>
+        <li>กรองทีละสาขาและทดสอบวันที่มีรายการคืนกับวันที่ไม่มียอดขาย</li>
+        <li>ล้างตัวกรองแล้วตรวจยอดรวมอีกครั้งก่อนส่งให้ผู้ทบทวน</li>
+      </ol>
+      <p><a href="/#aar?id=demo-aar-power-bi">กลับไปอ่านบทเรียน AAR</a></p>
+    </article>
+  </main>
+</body>
+</html>
