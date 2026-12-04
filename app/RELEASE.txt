@@ -4,11 +4,11 @@ Checked on a developer machine only. Not deployed. Not tested with real Entra, S
 Not ready for team use until real ZyGen accounts have been tested on an approved UAT.
 
 Branch: feat/trash-roles-logs (not pushed or merged)
-Application sources: commit cc59125. PACKAGE_COMMIT.txt in the package names the commit it was cut from
+Application sources: commit b424445. PACKAGE_COMMIT.txt in the package names the commit it was cut from
   (later commits change documents and test scripts only).
-Build ID (shown by the app as its version): d554df6b95b2
+Build ID (shown by the app as its version): 57954283ecb2
 Deployable artifact: npm run build:uat -> dist-uat/server/index.js
-  sha256: af338b68df9b8407c965637b40f116d9a506fd606d08d809f8aedf50d0a5ef8c
+  sha256: 8cdeef8c70511c2fa6a265f9ef1aadc8ef00bd4227a952c769f25d87449968b2
 Image: docker build --platform linux/amd64 -t <registry>/baai-team-hub:<version> .
   The image is not in this package. Compare "sha256sum dist/server/index.js" inside it with the value above.
 Migrations: 001_schema.sql 002_preferences_files_portfolio.sql 003_help_and_scores.sql 004_collaboration.sql 005_admin_center.sql 006_trash.sql 007_logs.sql 
@@ -18,8 +18,10 @@ Steps and settings: docs/deploy-uat.md and deploy.env.example. Current status: d
 
 Local results
   npm test          166/166
-  npm run test:ui   137/137 (development build, Google Chrome)
-  npm run test:pg   148/148 (PostgreSQL 18 in Docker, includes sign-in, write and read back on the UAT artifact)
+  npm run test:ui   141/141 (Google Chrome; development build, except 3 tests that load the UAT screens
+                    over the development server's API)
+  npm run test:pg   148/148 (PostgreSQL 18 in Docker, includes sign-in, write, read back and Admin / Team Lead / member
+                    permissions on the UAT artifact)
   UAT artifact checker: pass (host build and inside the image)
   Image rehearsal (PostgreSQL 18, no TLS): migrate twice, start, health 200, demo routes 404,
     demo sign-in settings do not start a demo, demo data refused
