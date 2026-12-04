@@ -101,8 +101,8 @@ async function editKnowledgeComment(db, user, now, id, body) {
 async function deleteKnowledgeComment(db, user, now, id) {
   const comment = await findKnowledgeComment(db, user, id);
   const moderating = comment.author_id !== user.id;
-  if (moderating && user.role !== 'admin') forbidden();
-  const role = moderating ? 'admin' : undefined;
+  if (moderating && !isManager(user)) forbidden();
+  const role = moderating ? 'manager' : undefined;
   // The audit row goes first, while the comment still exists.
   const [, deleted] = await db.batch([
     commentAudit(db, user, 'knowledge.comment.delete', id, now, ` AND ${actorAllowed(role)}`,

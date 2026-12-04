@@ -35,7 +35,7 @@ async function saveUpdate(db, user, now, id, body) {
     LEFT JOIN site_updates existing ON existing.team_id=p.team_id AND existing.period_id=p.id
     WHERE p.team_id=? AND p.id=? AND ${actorAllowed()} AND (p.waived=0 OR existing.id IS NOT NULL)
       AND (EXISTS (SELECT 1 FROM site_assignments a WHERE a.team_id=p.team_id AND a.site_id=p.site_id AND a.user_id=?)
-        OR ${actorAllowed('admin')})
+        OR ${actorAllowed('manager')})
       AND (?::text IS NULL OR existing.followup_owner_id=? OR EXISTS (
         SELECT 1 FROM memberships target WHERE target.team_id=p.team_id AND target.user_id=? AND target.active=1))
     ON CONFLICT(team_id,period_id) DO UPDATE SET work_status=excluded.work_status,
@@ -43,7 +43,7 @@ async function saveUpdate(db, user, now, id, body) {
       followup_owner_id=excluded.followup_owner_id,followup_on=excluded.followup_on,updated_at=excluded.updated_at
     WHERE site_updates.updated_at=?`)
     .bind(crypto.randomUUID(), user.id, status, summary, impact, next, owner, followup, now, when,
-      team, id, ...actorBindings(user), user.id, ...actorBindings(user, 'admin'), owner, owner, owner, version)];
+      team, id, ...actorBindings(user), user.id, ...actorBindings(user, 'manager'), owner, owner, owner, version)];
   if (!period.assigned) {
     statements.push(adminEditAudit(db, user, 'ctc.report.admin_edit', id, when,
       'site_updates WHERE team_id=? AND period_id=? AND updated_at=?', team, id, when));
@@ -76,7 +76,7 @@ async function saveUpdate(db, user, now, id, body) {
 
 async function saveProposal(db, user, now, id, body) {
   const requiresProposalGrant = user.team_slug !== 'baai';
-  const asAdmin = Boolean(id) && user.role === 'admin';
+  const asAdmin = Boolean(id) && isManager(user);
   if (!asAdmin && requiresProposalGrant && !user.can_propose) forbidden();
   const old = id ? await readItem(db, user, now, 'proposals', id) : null;
   if (old?.archived_at) fail(409, 'ข้อเสนอนี้เก็บถาวรแล้ว กู้คืนก่อนแก้ไข');
@@ -92,7 +92,7 @@ async function saveProposal(db, user, now, id, body) {
   ];
   if (id) {
     const when = afterVersion(now, old.updated_at);
-    const role = asAdmin ? 'admin' : undefined;
+    const role = asAdmin ? 'manager' : undefined;
     const grant = !asAdmin && requiresProposalGrant;
     const statements = [db.prepare(`UPDATE ndp_proposals
       SET type=?,title=?,problem=?,team_use=?,next_action=?,reference_url=?,target_customers=?,sales_note=?,updated_at=?,updated_by=?
@@ -126,7 +126,7 @@ async function saveProposal(db, user, now, id, body) {
 
 // Anyone proposes a skill the team needs; the lead agrees the period and how much it is needed.
 async function saveDemand(db, user, now, id, body) {
-  const lead = user.role === 'lead';
+  const lead = isManager(user);
   const old = id ? await first(db, 'SELECT * FROM skill_demands WHERE team_id=? AND id=?', user.team_id, id) : null;
   if (id && !old) notFound();
   const siteId = textField(body.site_id, 'ไซต์', 100, false);
@@ -149,14 +149,14 @@ async function saveDemand(db, user, now, id, body) {
   };
   if (!lead && (values.status !== (old?.status ?? 'open') ||
       (old?.confirmed_at && ['priority', 'starts_on', 'ends_on'].some((key) => values[key] !== old[key])))) {
-    fail(403, 'ช่วงและระดับที่ยืนยันแล้ว รวมถึงการปิดหัวข้อ แก้ได้เฉพาะหัวหน้าทีม');
+    fail(403, 'ช่วงและระดับที่ยืนยันแล้ว รวมถึงการปิดหัวข้อ แก้ได้เฉพาะหัวหน้าทีมหรือผู้ดูแล');
   }
   const version = optionalVersion(body.version);
   const names = Object.keys(values);
   if (!old) {
     // One batch, each statement conditional, so a role removed mid-request writes nothing.
     const created = crypto.randomUUID();
-    const role = lead ? 'lead' : undefined;
+    const role = lead ? 'manager' : undefined;
     const exists = 'WHERE EXISTS (SELECT 1 FROM skill_demands WHERE team_id=? AND id=?)';
     const [added] = await db.batch([
       db.prepare(`INSERT INTO skill_demands(id,team_id,created_by,${names.join()},confirmed_by,confirmed_at,created_at,updated_at)
@@ -173,7 +173,7 @@ async function saveDemand(db, user, now, id, body) {
     return { id: created };
   }
   return db.transaction(async (tx) => {
-    await requireActor(tx, user, lead ? 'lead' : undefined);
+    await requireActor(tx, user, lead ? 'manager' : undefined);
     const current = await first(tx, 'SELECT * FROM skill_demands WHERE team_id=? AND id=?', user.team_id, id);
     if (current.updated_at !== version) conflict();
     if (current.site_id !== siteId) {
@@ -191,12 +191,12 @@ async function saveDemand(db, user, now, id, body) {
 }
 
 async function confirmDemand(db, user, now, id, body) {
-  if (user.role !== 'lead') forbidden();
+  if (!isManager(user)) forbidden();
   const [starts, ends] = dateRange(body);
   const priority = choice(body.priority, ['high', 'medium', 'low'], 'ระดับความต้องการ');
   const version = optionalVersion(body.version);
   return db.transaction(async (tx) => {
-    await requireActor(tx, user, 'lead');
+    await requireActor(tx, user, 'manager');
     const current = await first(tx, 'SELECT * FROM skill_demands WHERE team_id=? AND id=?', user.team_id, id);
     if (!current) notFound();
     if (current.updated_at !== version) conflict();
@@ -320,8 +320,8 @@ async function saveMember(db, user, now, body) {
 
 async function saveSite(db, user, id, body) {
   const now = new Date().toISOString();
-  const requiredRole = id || user.team_slug !== 'baai' ? 'admin' : undefined;
-  if (requiredRole && user.role !== requiredRole) forbidden();
+  const requiredRole = id || user.team_slug !== 'baai' ? 'manager' : undefined;
+  if (requiredRole && !isManager(user)) forbidden();
   const fields = [
     textField(body.site_code, 'รหัสไซต์', 50),
     textField(body.name, 'ชื่อไซต์', 150),
@@ -333,7 +333,7 @@ async function saveSite(db, user, id, body) {
   const actor = actorBindings(user, requiredRole);
   const names = ['site_code', 'name', 'customer_name', 'customer_code', 'cadence', 'active'];
   const record = Object.fromEntries(names.map((name, index) => [name, fields[index]]));
-  const details = (before) => ({ as_admin: user.role === 'admin', title: fields[0] + ' · ' + fields[1], before, after: record });
+  const details = (before) => ({ as_admin: isManager(user), title: fields[0] + ' · ' + fields[1], before, after: record });
   if (id) {
     const old = await first(db, `SELECT ${names.join()} FROM sites WHERE team_id=? AND id=?`, user.team_id, id);
     const updated = await first(db, `UPDATE sites SET site_code=?,name=?,customer_name=?,customer_code=?,cadence=?,active=?,updated_by=?,updated_at=?
@@ -364,26 +364,26 @@ async function assignSite(db, user, body) {
   if (!await first(db, 'SELECT id FROM sites WHERE team_id=? AND id=?', team, site)) notFound();
   const membership = await first(db, 'SELECT active FROM memberships WHERE team_id=? AND user_id=?', team, member);
   if (!membership) notFound();
-  const admin = actorBindings(user, 'admin');
+  const admin = actorBindings(user, 'manager');
   if (assigned) {
     if (!membership.active) fail(400, 'กรุณาเลือกสมาชิกที่ใช้งานอยู่');
     const inserted = await first(db, `INSERT INTO site_assignments(team_id,site_id,user_id)
       SELECT s.team_id,s.id,m.user_id FROM sites s JOIN memberships m ON m.team_id=s.team_id AND m.user_id=? AND m.active=1
-      WHERE s.team_id=? AND s.id=? AND ${actorAllowed('admin')}
+      WHERE s.team_id=? AND s.id=? AND ${actorAllowed('manager')}
       ON CONFLICT(team_id,site_id,user_id) DO NOTHING RETURNING site_id`, member, team, site, ...admin);
     if (inserted) {
       await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, after: { assigned: true, owner: await displayName(db, member) } });
       await db.transaction((tx) => notify(tx, user, new Date().toISOString(), [[member, 'assigned']], { kind: 'site', id: site }));
     } else {
-      await requireActor(db, user, 'admin');
+      await requireActor(db, user, 'manager');
       if (!await first(db, 'SELECT 1 FROM memberships WHERE team_id=? AND user_id=? AND active=1', team, member)) {
         fail(400, 'กรุณาเลือกสมาชิกที่ใช้งานอยู่');
       }
     }
   } else {
     const removed = await first(db, `DELETE FROM site_assignments
-      WHERE team_id=? AND site_id=? AND user_id=? AND ${actorAllowed('admin')} RETURNING site_id`, team, site, member, ...admin);
-    if (!removed) await requireActor(db, user, 'admin');
+      WHERE team_id=? AND site_id=? AND user_id=? AND ${actorAllowed('manager')} RETURNING site_id`, team, site, member, ...admin);
+    if (!removed) await requireActor(db, user, 'manager');
     else await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, after: { assigned: false, owner: await displayName(db, member) } });
   }
   return { ok: true };
@@ -397,7 +397,7 @@ async function savePeriod(db, user, id, body) {
   const [start, end] = dateRange(body);
   const due = bangkokDeadline(body.due_local);
   const waived = optionalBoolean(body.waived, 'การยกเว้นรอบ') ? 1 : 0;
-  const admin = actorBindings(user, 'admin');
+  const admin = actorBindings(user, 'manager');
   if (id) {
     const old = await first(db, 'SELECT site_id,due_at FROM reporting_periods WHERE team_id=? AND id=?', team, id);
     if (!old) notFound();
@@ -406,26 +406,26 @@ async function savePeriod(db, user, id, body) {
     const previous = textField(body.previous, 'ค่าก่อนแก้', 100, false);
     const updated = await first(db, `UPDATE reporting_periods SET starts_on=?,ends_on=?,due_at=?,waived=?
       WHERE team_id=? AND id=? AND site_id=? AND (?::text IS NULL OR concat_ws('|',starts_on,ends_on,due_at,waived)=?)
-        AND ${actorAllowed('admin')} RETURNING id`,
+        AND ${actorAllowed('manager')} RETURNING id`,
       start, end, due, waived, team, id, siteId, previous, previous, ...admin);
     if (updated) {
       await auditEvent(db, user, new Date().toISOString(), 'ctc.period.edit', id, { starts_on: start, ends_on: end, due_at: due, waived });
       if (old.due_at !== due) await db.transaction((tx) => notifyDeadline(tx, user, new Date().toISOString(), siteId, id));
       return updated;
     }
-    await requireActor(db, user, 'admin');
+    await requireActor(db, user, 'manager');
     conflict();
   }
   if (!site.active) fail(400, 'กรุณาเลือกไซต์ที่เปิดใช้งาน');
   const created = await first(db, `INSERT INTO reporting_periods(id,team_id,site_id,starts_on,ends_on,due_at,waived)
     SELECT ?,s.team_id,s.id,?,?,?,? FROM sites s
-    WHERE s.team_id=? AND s.id=? AND s.active=1 AND ${actorAllowed('admin')} RETURNING id`,
+    WHERE s.team_id=? AND s.id=? AND s.active=1 AND ${actorAllowed('manager')} RETURNING id`,
     crypto.randomUUID(), start, end, due, waived, team, siteId, ...admin);
   if (created) {
     await auditEvent(db, user, new Date().toISOString(), 'ctc.period.create', created.id, { as_admin: true, after: { starts_on: start, ends_on: end, due_at: due, waived } });
     return created;
   }
-  await requireActor(db, user, 'admin');
+  await requireActor(db, user, 'manager');
   conflict();
 }
 

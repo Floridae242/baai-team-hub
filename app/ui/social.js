@@ -22,7 +22,7 @@ function knowledgeReactions(post) {
 
 function knowledgeComment(comment, open) {
   const own = comment.author_id === state.user.id;
-  const removable = own || state.user.role === 'admin';
+  const removable = own || isManager();
   return `<li class="comment">
     <p class="knowledge-meta"><strong>${personLink(comment.author_id, comment.author_name)}</strong> ·
       ${esc(timeLabel(comment.created_at))}${comment.updated_at === comment.created_at ? '' : ' · แก้ไขแล้ว'}</p>

@@ -148,17 +148,17 @@ function eventEditing(event) {
   const id = event.key.slice(event.key.indexOf(':') + 1);
   const period = state.periods.find((item) => item.id === id);
   const button = (name, title) => `<button type="button" class="btn secondary" data-action="${name}" data-id="${esc(id)}">${title}</button>`;
-  if (event.kind === 'due') return state.user.role === 'admin' ? button('period', 'แก้วันกำหนดส่ง') + button('shift', 'เลื่อนหลายรอบ') : '';
+  if (event.kind === 'due') return isManager() ? button('period', 'แก้วันกำหนดส่ง') + button('shift', 'เลื่อนหลายรอบ') : '';
   if (event.kind === 'help' || event.kind === 'task') return '';
   if (event.kind === 'followup') return period?.can_edit ? button('followup-date', 'แก้วันติดตาม') : '';
-  return state.user.role === 'lead' ? button('demand-confirm', 'แก้ช่วงที่ต้องใช้ทักษะ') : '';
+  return isManager() ? button('demand-confirm', 'แก้ช่วงที่ต้องใช้ทักษะ') : '';
 }
 
 function calendarAdd(date) {
   const mine = state.sites.some((site) => site.can_edit);
   const buttons = [
-    state.user.role === 'lead' ? `<button type="button" class="btn secondary" data-action="add-demand" data-id="${date}">เพิ่มช่วงใช้ทักษะ</button>` : '',
-    state.user.role === 'admin' ? `<button type="button" class="btn secondary" data-action="add-period" data-id="${date}">เพิ่มรอบรายงาน CTC</button>` : '',
+    isManager() ? `<button type="button" class="btn secondary" data-action="add-demand" data-id="${date}">เพิ่มช่วงใช้ทักษะ</button>` : '',
+    isManager() ? `<button type="button" class="btn secondary" data-action="add-period" data-id="${date}">เพิ่มรอบรายงาน CTC</button>` : '',
     mine ? textLink(link('ctc', { view: 'mine' }), 'เขียนอัปเดตและวันติดตามที่รอบรายงาน') : '',
   ].join('');
   return buttons ? `<div class="section-body row-actions" aria-label="เพิ่มรายการ">${buttons}</div>` : '';

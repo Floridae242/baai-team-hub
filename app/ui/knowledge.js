@@ -234,7 +234,7 @@ function knowledgeActiveFilters(page, params, authors, clearParams) {
 }
 
 function knowledgeAdminTools(page, params) {
-  if (state.user.role !== 'admin' || page !== 'knowledge') return '';
+  if (!isManager() || page !== 'knowledge') return '';
   return `<div class="row-actions knowledge-admin">
     ${params.get('status') === 'archived' ? textLink(link('knowledge'), 'ดูโพสต์ที่เผยแพร่') :
       textLink(link('knowledge', { status: 'archived' }), 'ดูโพสต์ที่จัดเก็บ')}
@@ -363,8 +363,8 @@ function relatedKnowledge(candidates) {
 }
 
 function knowledgeDetail(post, page, params) {
-  const editable = post.author_id === state.user.id && post.status !== 'archived';
-  const archivable = state.user.role === 'admin' && post.status === 'published';
+  const editable = post.status !== 'archived' && (post.author_id === state.user.id || (isManager() && post.status === 'published'));
+  const archivable = isManager() && post.status === 'published';
   const author = knowledgePerson(post.author_id, post.author_name);
   return `${textLink(knowledgeBack(page, params), '← กลับไปยังรายการ')}
     <article class="knowledge-detail">

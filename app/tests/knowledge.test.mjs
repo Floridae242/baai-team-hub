@@ -138,7 +138,7 @@ test('tag merge is audited and retains visible aliases while lead metrics exclud
   assert.equal((await req('knowledge', 'demo-colleague', newPost)).status, 200);
   assert.equal((await req('knowledge', 'demo-colleague', { ...newPost, status: 'draft', tags: ['สิ่งที่ยังไม่แชร์'] })).status, 200);
   const merge = { from: 'ตรวจสต็อก', to: 'Power BI' };
-  assert.equal((await req('knowledge/tags/merge', 'demo-lead', merge)).status, 403);
+  assert.equal((await req('knowledge/tags/merge', 'demo-member', merge)).status, 403);
   assert.equal((await req('knowledge/tags/merge', 'demo-admin', { ...merge, from: 'สิ่งที่ยังไม่แชร์' })).status, 404);
   assert.equal((await req('knowledge/tags/merge', 'demo-admin', merge)).status, 200);
   const viaAlias = (await req('knowledge?' + new URLSearchParams({ tag: merge.from }), 'demo-member')).data;

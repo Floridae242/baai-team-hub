@@ -90,7 +90,7 @@ const auditEvent = (tx, user, now, action, targetId, details) => tx.prepare(
 async function saveTeamSetting(db, user, now, body) {
   if (!['lead', 'admin'].includes(user.role)) forbidden();
   const key = textField(body.key, 'การตั้งค่า', 40);
-  if (['help', 'notification_defaults'].includes(key)) requireCapability(user, 'edit');
+  if (['help', 'notification_defaults'].includes(key)) requireCapability(user, 'configure');
   const value = body.value === null ? null : JSON.stringify(preferenceValue(key, body.value, true));
   const version = optionalVersion(body.version);
   return db.transaction(async (tx) => {
@@ -111,14 +111,14 @@ async function saveTeamSetting(db, user, now, body) {
 
 // Deadlines only, and only for rounds with no report; period ranges and submission times stay.
 async function shiftDeadlines(db, user, now, body) {
-  if (user.role !== 'admin') forbidden();
+  if (!isManager(user)) forbidden();
   const periodId = textField(body.period_id, 'รอบรายงาน', 100);
   const scope = choice(body.scope, ['one', 'following', 'all'], 'ขอบเขตการเลื่อน');
   const days = Number.isInteger(body.days) && body.days !== 0 && Math.abs(body.days) <= 60 ? body.days :
     fail(400, 'ระบุจำนวนวันที่เลื่อน -60 ถึง 60 และไม่เป็น 0');
   const expected = Array.isArray(body.expected) ? body.expected.map(String).sort().join() : '';
   return db.transaction(async (tx) => {
-    await requireActor(tx, user, 'admin');
+    await requireActor(tx, user, 'manager');
     const target = await first(tx, 'SELECT site_id,starts_on FROM reporting_periods WHERE team_id=? AND id=?', user.team_id, periodId);
     if (!target) notFound();
     const open = await all(tx, `SELECT p.id,p.starts_on,p.due_at FROM reporting_periods p

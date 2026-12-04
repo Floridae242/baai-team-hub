@@ -97,14 +97,28 @@ test('team help is previewed before it is published and then shows in วิธ�
   await page.getByText('ถามเรื่องสิทธิ์ที่ผู้ดูแลได้').waitFor();
 });
 
-test('other roles are turned away from the Admin Center', async (t) => {
+test('a member is turned away from the Admin Center', async (t) => {
   const { page, go } = await open(t, 390);
-  for (const role of ['member', 'lead']) {
-    await changeRole(page, role);
-    await go('#admin');
-    await heading(page, 'ภาพรวมทีม').waitFor();
-    assert.equal(await page.getByRole('link', { name: 'Admin Center' }).count(), 0);
-  }
+  await changeRole(page, 'member');
+  await go('#admin');
+  await heading(page, 'ภาพรวมทีม').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Admin Center' }).count(), 0);
+});
+
+test('a team lead gets the content screens without the people and system ones', async (t) => {
+  const { page, go } = await open(t, 1440, 900);
+  await changeRole(page, 'lead');
+  await go('#admin');
+  await page.locator('.adm-modules').waitFor();
+  const modules = await page.locator('.adm-modules a').allInnerTexts();
+  assert.ok(modules.some((name) => name.includes('ไซต์และลูกค้า')));
+  assert.ok(!modules.some((name) => /สมาชิกและบทบาท|ประวัติการเปลี่ยนแปลง|สถานะระบบ|ตั้งค่าทีม/.test(name)), modules.join());
+  assert.equal(await page.getByRole('button', { name: 'เพิ่มสมาชิก' }).count(), 0);
+  await go('#admin?view=audit');
+  await page.getByText('หน้านี้เปิดได้เฉพาะผู้ดูแล').waitFor();
+  await go('#admin?view=sites');
+  await page.locator('.adm-row [data-name="site.owner"]').first().waitFor();
+  assert.equal(await page.getByRole('button', { name: 'ส่งออก CSV' }).count(), 0);
 });
 
 test('a new owner sees the site in their own work and calendar, the old one does not', async (t) => {

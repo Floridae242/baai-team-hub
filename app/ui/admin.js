@@ -26,8 +26,12 @@ const admLink = (view, extra = {}) => link('admin', { view, ...extra });
 const admButton = (command, label, attrs = '', kind = 'secondary') =>
   `<button type="button" class="btn ${kind}" data-adm="${command}" ${attrs}>${esc(label)}</button>`;
 
+// Screens about people and the system are for the admin only; the server enforces the same split.
+const admAdminViews = ['members', 'audit', 'system', 'team'];
+const admVisibleViews = () => Object.entries(admViews).filter(([view]) => isAdminRole() || !admAdminViews.includes(view));
+
 function adminPage(params) {
-  const view = params.get('view') || 'home';
+  const view = !isAdminRole() && admAdminViews.includes(params.get('view')) ? 'denied' : params.get('view') || 'home';
   const sequence = ++admSequence;
   queueMicrotask(() => admLoad(view, params, sequence));
   const title = admViews[view]?.[0] ?? 'Admin Center';
@@ -37,7 +41,7 @@ function adminPage(params) {
 }
 
 async function admLoad(view, params, sequence) {
-  const loaders = { home: admHome, audit: admAudit, system: admSystem, team: admTeam };
+  const loaders = { home: admHome, audit: admAudit, system: admSystem, team: admTeam, denied: async () => empty('หน้านี้เปิดได้เฉพาะผู้ดูแล') };
   try {
     const html = await (loaders[view] ?? admList)(params, view);
     const target = sequence === admSequence && document.getElementById('admin-content');
@@ -56,7 +60,7 @@ const admStatusRows = (items) => items.map((item) => `<article class="compact-it
   <p class="field-hint">${item.checked_at ? 'ตรวจล่าสุด ' + esc(timeLabel(item.checked_at)) : 'ยังไม่มีเวลาตรวจ'}</p></article>`).join('');
 
 const admSearchBox = (value) => `<form class="adm-search" data-adm-form="search" role="search">
-  <label for="adm-q">ค้นสมาชิก ไซต์ ข้อเสนอ โพสต์ และบันทึก</label>
+  <label for="adm-q">ค้น${isAdminRole() ? 'สมาชิก ' : ''}ไซต์ ข้อเสนอ โพสต์ และบันทึก</label>
   <div class="adm-search-row"><input id="adm-q" name="search" type="search" maxlength="120" value="${esc(value)}" required>
   <button type="submit" class="btn primary">ค้นหา</button></div></form>`;
 
@@ -73,13 +77,13 @@ async function admHome(params) {
   return admSearchBox(search) + found +
     panel('ต้องจัดการตอนนี้', cards ? `<div class="adm-cards section-body">${cards}</div>` : empty('ไม่มีรายการค้างที่ระบบตรวจพบ'),
       `<span class="field-hint">ตรวจเมื่อ ${esc(timeLabel(data.checked_at))}</span>`, 'status-warning') +
-    panel('งานที่ทำบ่อย', `<div class="section-body"><div class="row-actions">${action('member', 'เพิ่มสมาชิก', '', 'primary')}
-      ${buttonLink(admLink('sites'), 'จัดการไซต์')}${buttonLink(admLink('audit'), 'ดูประวัติ')}
+    panel('งานที่ทำบ่อย', `<div class="section-body"><div class="row-actions">${isAdminRole() ? action('member', 'เพิ่มสมาชิก', '', 'primary') : ''}
+      ${buttonLink(admLink('sites'), 'จัดการไซต์')}${isAdminRole() ? buttonLink(admLink('audit'), 'ดูประวัติ') : ''}
       ${buttonLink(link('overview', { settings: 1 }), 'ตั้งค่าทีม')}</div></div>`, '', 'add') +
-    panel('สถานะระบบ', admStatusRows(data.status.items.filter((item) => item.state !== 'ok')) || empty('รายการที่ระบบตรวจได้ปกติทั้งหมด'),
-      textLink(admLink('system'), 'ดูทั้งหมด'), 'status-success') +
+    (data.status ? panel('สถานะระบบ', admStatusRows(data.status.items.filter((item) => item.state !== 'ok')) || empty('รายการที่ระบบตรวจได้ปกติทั้งหมด'),
+      textLink(admLink('system'), 'ดูทั้งหมด'), 'status-success') : '') +
     panel('การจัดการข้อมูล', `<nav class="adm-modules section-body" aria-label="โมดูลของ Admin Center">
-      ${Object.entries(admViews).map(([view, [label, symbol]]) => `<a class="btn secondary" href="${esc(admLink(view))}">${icon(symbol)}${esc(label)}</a>`).join('')}
+      ${admVisibleViews().map(([view, [label, symbol]]) => `<a class="btn secondary" href="${esc(admLink(view))}">${icon(symbol)}${esc(label)}</a>`).join('')}
       <a class="btn secondary" href="${esc(link('leaderboard'))}">${icon('status-success')}อันดับและกติกาคะแนน</a></nav>`, '', 'dashboard');
 }
 
@@ -120,7 +124,7 @@ async function admList(params, view) {
     <select id="adm-f-${filter.key}" data-filter="${filter.key}">${options(filter.options.map((item) => [item.value, item.label]), params.get(filter.key) || '', 'ทั้งหมด')}</select></div>`).join('');
   const bulk = admData.bulk.length ? `<div class="adm-bulk row-actions"><span class="field-hint">ทำกับรายการที่ติ๊กเลือก:</span>
     ${admData.bulk.map((name) => admButton('bulk', admRowActions[name] + 'ที่เลือก', `data-name="${name}"`)).join('')}</div>` : '';
-  const exportButton = admExportable.includes(view) ? admButton('export', 'ส่งออก CSV', `data-section="${view}"`) : '';
+  const exportButton = isAdminRole() && admExportable.includes(view) ? admButton('export', 'ส่งออก CSV', `data-section="${view}"`) : '';
   return admResultBox(view) + `<form class="adm-filters" data-adm-form="filter" role="search">
     <div class="formgroup"><label for="adm-list-q">ค้นหา</label><input id="adm-list-q" name="q" type="search" maxlength="120" value="${esc(params.get('q') || '')}"></div>
     ${filters}<button type="submit" class="btn secondary">ค้นหา</button>

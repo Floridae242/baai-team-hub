@@ -43,12 +43,16 @@ const routes = [
   ['admin/export', { section: 'members', preview: true }],
 ];
 
-test('only an admin of this team reaches the Admin Center', async (t) => {
+// What a team lead is turned away from; everything else is content both managers look after.
+const adminOnly = ['admin/list?section=members', 'admin/audit', 'admin/status', 'admin/export'];
+
+test('only managers of this team reach the Admin Center, and people and system screens stay with the admin', async (t) => {
   const { req } = await setup(t);
   for (const [path, body] of routes) {
-    for (const who of ['demo-member', 'demo-colleague', 'demo-lead', 'nobody']) {
+    for (const who of ['demo-member', 'demo-colleague', 'nobody']) {
       assert.equal((await req(path, who, body)).status, 403, `${path} ${who}`);
     }
+    assert.equal((await req(path, 'demo-lead', body)).status, adminOnly.includes(path) ? 403 : 200, path);
     assert.equal((await req(path, 'demo-admin', body)).status, 200, path);
   }
   const source = readFileSync('worker/admin-system.js', 'utf8').match(/\/api\/admin\/[a-z]+/g);

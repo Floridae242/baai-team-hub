@@ -3,7 +3,7 @@ const topicsPerPage = 18;
 const repliesPerPage = 30;
 
 // Hidden content stays readable for admins only, so every query that shows it carries this test.
-const seesHidden = (team) => `EXISTS (SELECT 1 FROM memberships h WHERE h.team_id=${team} AND h.user_id=? AND h.active=1 AND h.role='admin')`;
+const seesHidden = (team) => `EXISTS (SELECT 1 FROM memberships h WHERE h.team_id=${team} AND h.user_id=? AND h.active=1 AND h.role IN ('admin','lead'))`;
 
 const topicQuery = `
   SELECT t.id,t.author_id,t.category,t.title,t.body,t.status,t.created_at,t.last_activity_at,
@@ -84,7 +84,7 @@ async function saveCommunityTopic(db, user, now, body) {
 
 async function writeCommunityTopic(db, user, now, id, operation, body) {
   const topic = await first(db, 'SELECT id,author_id,category,status,hidden_at FROM community_topics WHERE team_id=? AND id=?', user.team_id, id);
-  if (!topic || (topic.hidden_at && user.role !== 'admin')) notFound();
+  if (!topic || (topic.hidden_at && !isManager(user))) notFound();
   const team = user.team_id;
   switch (operation) {
     case 'reply': {

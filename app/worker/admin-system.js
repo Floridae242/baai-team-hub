@@ -1,6 +1,9 @@
 // Admin Center: the one permission gate, the audit log, CSV export and system status.
-// What each capability needs. Only the admin role of this team holds any of them today.
-const adminCapabilities = { read: ['admin'], edit: ['admin'], members: ['admin'], export: ['admin'], archive: ['admin'] };
+// What each capability needs, within the team this site serves.
+const adminCapabilities = {
+  read: managerRoles, edit: managerRoles, archive: managerRoles,
+  members: ['admin'], export: ['admin'], audit: ['admin'], system: ['admin'], configure: ['admin'],
+};
 
 function requireCapability(user, capability) {
   if (!adminCapabilities[capability]?.includes(user.role)) forbidden();
@@ -159,7 +162,9 @@ async function systemStatus(db, now, env) {
 // All admin reads and writes pass this one gate.
 async function adminRead(path, db, user, now, params, env) {
   requireCapability(user, 'read');
-  await requireActor(db, user, 'admin');
+  await requireActor(db, user, 'manager');
+  if (path === '/api/admin/audit') requireCapability(user, 'audit');
+  if (path === '/api/admin/status') requireCapability(user, 'system');
   if (path === '/api/admin/overview') return adminOverview(db, user, now, env);
   if (path === '/api/admin/list') return adminList(db, user, now, params);
   if (path === '/api/admin/search') return adminSearch(db, user, now, params);

@@ -40,7 +40,11 @@ test('active membership is required for reads and writes, with no automatic role
   assert.equal((await req(db, '/state', 'not-provisioned')).status, 403);
   assert.equal((await db.prepare('SELECT count(*) AS total FROM users').bind().first()).total, before);
   assert.equal((await req(db, '/state', 'demo-member')).data.user.role, 'member');
-  assert.equal((await req(db, '/settings', 'demo-lead')).status, 403);
+  assert.equal((await req(db, '/settings', 'demo-member')).status, 403);
+  // A lead manages sites and periods from the same screen, without seeing account codes.
+  const asLead = await req(db, '/settings', 'demo-lead');
+  assert.equal(asLead.status, 200);
+  assert.ok(asLead.data.members.every((row) => row.identity_subject === undefined));
   const member = { member_id: 'demo-member', identity_subject: 'demo-member',
     display_name: 'มินตรา ใจดี', role: 'member', active: false };
   // Work still held blocks the plain form; the Admin Center hands it over first.
@@ -120,7 +124,7 @@ test('all active BAAI roles can add sites and NDP proposals with team and owners
     assert.equal((await req(db, path, 'other-lead', edit)).status, 403);
     assert.equal((await req(db, path, actor, edit)).status, 200);
     assert.equal((await req(db, '/settings/sites/' + createdSite.data.id, actor, { ...site, site_code: actor })).status,
-      actor === 'demo-admin' ? 200 : 403);
+      actor === 'demo-member' ? 403 : 200);
   }
   await db.prepare("UPDATE memberships SET active=0 WHERE team_id=? AND user_id='demo-member'").bind(BAAI).run();
   for (const [path, body] of [['/settings/sites', site], ['/proposals', proposal]]) {
@@ -128,19 +132,19 @@ test('all active BAAI roles can add sites and NDP proposals with team and owners
     assert.equal((await req(db, path, 'other-lead', body)).status, 403);
     assert.equal((await req(db, path, 'demo-member', body)).status, 403);
   }
-  assert.equal((await req(db, '/settings/sites', 'other-lead', site, { team: 'other' })).status, 403);
+  assert.equal((await req(db, '/settings/sites', 'other-lead', site, { team: 'other' })).status, 200);
   assert.equal((await req(db, '/proposals', 'other-admin', proposal, { team: 'other' })).status, 403);
   assert.equal((await req(db, '/proposals', 'other-lead', proposal, { team: 'other' })).status, 200);
 });
 
 test('lead opens and closes demand, members change only their own assessment, zero stays distinct', async (t) => {
   const db = await testDB(t);
-  for (const actor of ['demo-member', 'demo-admin']) {
-    const proposed = await req(db, '/skills', actor, standardDemand);
-    assert.equal(proposed.status, 200);
-    assert.equal((await req(db, '/skills/' + proposed.data.id, actor)).data.confirmed_at, null);
-    assert.equal((await req(db, `/skills/${proposed.data.id}/confirm`, actor, standardDemand)).status, 403);
-  }
+  const proposed = await req(db, '/skills', 'demo-member', standardDemand);
+  assert.equal(proposed.status, 200);
+  assert.equal((await req(db, '/skills/' + proposed.data.id, 'demo-member')).data.confirmed_at, null);
+  assert.equal((await req(db, `/skills/${proposed.data.id}/confirm`, 'demo-member', standardDemand)).status, 403);
+  const byAdmin = await req(db, '/skills', 'demo-admin', standardDemand);
+  assert.ok((await req(db, '/skills/' + byAdmin.data.id, 'demo-admin')).data.confirmed_at);
   assert.equal((await req(db, '/skills', 'demo-lead', { ...standardDemand, ends_on: '2029-10-10' })).status, 400);
   assert.equal((await req(db, '/skills', 'demo-lead', { ...standardDemand, ends_on: '2030-02-30' })).status, 400);
   const created = await req(db, '/skills', 'demo-lead', standardDemand);
@@ -444,8 +448,9 @@ test('admins can write any CTC report and edit any NDP proposal without taking a
   const open = (await req(db, '/periods/sora-late', 'demo-admin')).data;
   assert.equal(open.can_edit, 1);
   assert.equal(open.assigned, 0);
-  assert.equal((await req(db, '/periods/sora-late', 'demo-lead')).data.can_edit, 0);
-  assert.equal((await req(db, '/periods/sora-late/update', 'demo-lead', standardUpdate)).status, 403);
+  assert.equal((await req(db, '/periods/sora-late', 'demo-lead')).data.can_edit, 1);
+  assert.equal((await req(db, '/periods/sora-late', 'demo-colleague')).data.can_edit, 0);
+  assert.equal((await req(db, '/periods/sora-late/update', 'demo-colleague', standardUpdate)).status, 403);
   assert.equal((await req(db, '/periods/sora-late/update', 'demo-member', standardUpdate)).status, 200);
   assert.deepEqual(await audits(), []);
 

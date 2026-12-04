@@ -21,7 +21,7 @@ const entryNames = {
   update: 'อัปเดต', issue: 'ปัญหา', task: 'งานติดตาม', checklist: ' Checklist', note: 'หัวข้อย่อย', opportunity: 'ปัญหาหรือโอกาส',
   tools: 'เครื่องมือและแนวทาง', experiment: 'แผนการทดลอง', result: 'ผล POC', decision: 'สิ่งที่ต้องตัดสินใจ', context: 'บริบท', example: 'ตัวอย่างงาน',
 };
-const canManage = (user) => user.role === 'lead' || user.role === 'admin';
+const canManage = isManager;
 
 async function topicOf(db, user, kind, id) {
   if (!Object.hasOwn(topicQueries, kind)) notFound();

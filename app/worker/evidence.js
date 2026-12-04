@@ -21,7 +21,7 @@ async function mayRead(db, user, kind, id) {
   if (kind === 'knowledge') {
     const post = await first(db, 'SELECT status,author_id FROM knowledge_posts WHERE team_id=? AND id=?', team, id);
     return Boolean(post) && (post.status === 'published' || (post.status === 'draft' && post.author_id === user.id) ||
-      (post.status === 'archived' && user.role === 'admin'));
+      (post.status === 'archived' && isManager(user)));
   }
   const table = { ctc: 'reporting_periods', ndp: 'ndp_proposals', entry: 'topic_entries', comment: 'topic_comments', demand: 'skill_demands' }[kind];
   return Boolean(await first(db, `SELECT 1 FROM ${table} WHERE team_id=? AND id=?`, team, id));
@@ -33,15 +33,15 @@ async function mayEdit(db, user, kind, id) {
     return Boolean(await first(db, 'SELECT 1 FROM portfolio_cards WHERE team_id=? AND id=? AND user_id=?', team, id, user.id));
   }
   if (kind === 'knowledge') {
-    return Boolean(await first(db, "SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND author_id=? AND status<>'archived'",
-      team, id, user.id));
+    return Boolean(await first(db, `SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status<>'archived'
+      AND (author_id=? OR (status='published' AND ?::int=1))`, team, id, user.id, isManager(user) ? 1 : 0));
   }
   if (kind === 'ctc') return Boolean((await readItem(db, user, new Date().toISOString(), 'periods', id)).can_edit);
   // Shared items: every member may add to them. Comment files belong to the comment's author.
   if (kind === 'comment') {
     return Boolean(await first(db, 'SELECT 1 FROM topic_comments WHERE team_id=? AND id=? AND author_id=?', team, id, user.id));
   }
-  if (kind === 'ndp' && !(user.team_slug === 'baai' || user.can_propose || user.role === 'admin')) return false;
+  if (kind === 'ndp' && !(user.team_slug === 'baai' || user.can_propose || isManager(user))) return false;
   if (kind === 'ndp' && await first(db, 'SELECT 1 FROM ndp_proposals WHERE team_id=? AND id=? AND archived_at IS NOT NULL', team, id)) return false;
   return mayRead(db, user, kind, id);
 }
@@ -85,7 +85,7 @@ async function replaceEvidence(tx, user, now, kind, targetId, items) {
   const keyOf = (row) => [row.kind, row.file_id, row.url, row.post_id].join('|');
   const kept = new Set(items.map(keyOf));
   // Only whoever attached something, or a lead or admin, may take it off a shared item.
-  const mayRemoveOthers = user.role === 'lead' || user.role === 'admin';
+  const mayRemoveOthers = isManager(user);
   for (const row of current) {
     if (mayRemoveOthers || row.created_by === user.id || kept.has(keyOf(row))) continue;
     const visible = !row.post_id || await first(tx, `SELECT 1 FROM knowledge_posts k WHERE k.team_id=? AND k.id=? AND ${postVisibleTo}`,

@@ -1,10 +1,15 @@
 const first = (db, sql, ...args) => db.prepare(sql).bind(...args).first();
 const all = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results;
+// Admin and team lead manage the team's content alike. Members, settings and logs stay admin only.
+const managerRoles = ['admin', 'lead'];
+const isManager = (user) => managerRoles.includes(user.role);
+// `role` is one role name, or 'manager' for either of the two above.
+const roleClause = (role) => role === 'manager' ? " AND actor.role IN ('admin','lead')" : role ? ' AND actor.role=?' : '';
 const actorAllowed = (role, mayPropose = false) => `EXISTS (
   SELECT 1 FROM memberships actor
-  WHERE actor.team_id=? AND actor.user_id=? AND actor.active=1${role ? ' AND actor.role=?' : ''}${mayPropose ? ' AND actor.can_propose=1' : ''}
+  WHERE actor.team_id=? AND actor.user_id=? AND actor.active=1${roleClause(role)}${mayPropose ? ' AND actor.can_propose=1' : ''}
 )`;
-const actorBindings = (user, role) => role ? [user.team_id, user.id, role] : [user.team_id, user.id];
+const actorBindings = (user, role) => role && role !== 'manager' ? [user.team_id, user.id, role] : [user.team_id, user.id];
 
 async function requireActor(db, user, role, mayPropose) {
   if (!await first(db, `SELECT 1 WHERE ${actorAllowed(role, mayPropose)}`, ...actorBindings(user, role))) forbidden();
@@ -33,7 +38,7 @@ const periodQuery = `
 
 // Assigned members report their own sites; admins may write the report of any active site.
 const periodAccess = (user) => ({ site_active, ...row }) =>
-  ({ ...row, can_edit: Number(Boolean(site_active) && (user.role === 'admin' || Boolean(row.assigned))) });
+  ({ ...row, can_edit: Number(Boolean(site_active) && (isManager(user) || Boolean(row.assigned))) });
 
 const proposalQuery = `
   SELECT p.*,u.display_name AS author_name,e.display_name AS updated_by_name,o.display_name AS owner_name FROM ndp_proposals p
@@ -75,19 +80,20 @@ async function readState(db, user, now) {
     demands: await withLevelSpread(db, user, demands), members };
 }
 
+// A lead needs names and site assignments to manage content; account codes stay with the admin.
 async function readSetting(db, user) {
-  if (user.role !== 'admin') forbidden();
+  if (!isManager(user)) forbidden();
   const team = user.team_id;
   const [members, assignments] = await Promise.all([
     all(db, `SELECT u.id,u.display_name,u.identity_subject,m.role,m.active,m.can_propose
       FROM memberships m JOIN users u ON u.id=m.user_id
-      WHERE m.team_id=? AND ${actorAllowed('admin')} ORDER BY u.display_name`, team, ...actorBindings(user, 'admin')),
-    all(db, `SELECT site_id,user_id FROM site_assignments WHERE team_id=? AND ${actorAllowed('admin')}`,
-      team, ...actorBindings(user, 'admin')),
+      WHERE m.team_id=? AND ${actorAllowed('manager')} ORDER BY u.display_name`, team, ...actorBindings(user, 'manager')),
+    all(db, `SELECT site_id,user_id FROM site_assignments WHERE team_id=? AND ${actorAllowed('manager')}`,
+      team, ...actorBindings(user, 'manager')),
   ]);
-  // An active administrator is always included in their own team list.
-  if (!members.some((member) => member.id === user.id && member.active === 1 && member.role === 'admin')) forbidden();
-  return { members, assignments };
+  // An active manager is always included in their own team list.
+  if (!members.some((member) => member.id === user.id && member.active === 1 && isManager(member))) forbidden();
+  return { members: user.role === 'admin' ? members : members.map(({ identity_subject, ...member }) => member), assignments };
 }
 
 async function readItem(db, user, now, kind, id) {

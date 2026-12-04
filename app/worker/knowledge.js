@@ -41,7 +41,7 @@ function knowledgePost(row, detail = false) {
       contact_id: row.contact_name ? row.contact_id : null,
       contact_name: row.contact_name, business_idea: row.business_idea,
     });
-    if (row.viewer_role === 'admin') post.archive_reason = row.archive_reason;
+    if (managerRoles.includes(row.viewer_role)) post.archive_reason = row.archive_reason;
   }
   return post;
 }
@@ -68,10 +68,10 @@ async function listKnowledge(db, user, params) {
   const month = params.get('month') ? contributionMonth(params.get('month')) : null;
   if (type) choice(type, knowledgeTypes, 'ประเภทเนื้อหา');
   if (source) choice(source, knowledgeSources, 'ที่มา');
-  if (archived && user.role !== 'admin') forbidden();
+  if (archived && !isManager(user)) forbidden();
 
   const scope = archived
-    ? "p.status='archived' AND viewer.role='admin'"
+    ? "p.status='archived' AND viewer.role IN ('admin','lead')"
     : mine ? "p.author_id=viewer.user_id AND p.status IN ('published','draft')"
       : saved ? `p.status='published' AND EXISTS (SELECT 1 FROM knowledge_bookmarks b
         WHERE b.team_id=p.team_id AND b.post_id=p.id AND b.user_id=viewer.user_id)` : "p.status='published'";
@@ -144,7 +144,7 @@ async function readKnowledgePost(db, user, id) {
   const row = await first(db, `
     WITH visible AS (${knowledgeVisible} AND p.id=? AND (
       p.status='published' OR (p.status='draft' AND p.author_id=viewer.user_id)
-      OR (p.status='archived' AND viewer.role='admin')
+      OR (p.status='archived' AND viewer.role IN ('admin','lead'))
     ))
     SELECT p.*, (${knowledgeTags})::text AS tags, (${knowledgeLinks})::text AS links FROM visible p`, user.id, user.team_id, id);
   if (!row) notFound();
@@ -271,10 +271,12 @@ async function saveKnowledgePost(db, user, now, existingId, body) {
       p.status='published' OR (p.status='draft' AND p.author_id=viewer.user_id)
     )`, user.id, team, existingId);
     if (!existing) notFound();
-    if (existing.author_id !== user.id) forbidden();
+    if (existing.author_id !== user.id && !isManager(user)) forbidden();
     if (textField(body.version, 'เวอร์ชันข้อมูล', 64) !== existing.updated_at) conflict();
   }
   const input = knowledgeInput(body, existing);
+  // Managers may correct a published post written by someone else; the write re-checks their role.
+  const editor = existing && existing.author_id !== user.id ? 'manager' : undefined;
   const id = existingId || crypto.randomUUID();
   const when = afterVersion(now, existing?.updated_at);
   const mutationId = crypto.randomUUID();
@@ -287,8 +289,8 @@ async function saveKnowledgePost(db, user, now, existingId, body) {
     ? db.prepare(`UPDATE knowledge_posts
         SET contact_id=?,type=?,title=?,summary=?,body=?,source=?,context=?,business_idea=?,status=?,published_at=?,updated_at=?,mutation_id=?
         WHERE team_id=? AND id=? AND author_id=? AND updated_at=?
-          AND status<>'archived' AND ${actorAllowed()} AND ${knowledgeActiveContact}`)
-      .bind(...fields, team, id, user.id, existing.updated_at, ...actorBindings(user), ...contact)
+          AND status<>'archived' AND ${actorAllowed(editor)} AND ${knowledgeActiveContact}`)
+      .bind(...fields, team, id, existing.author_id, existing.updated_at, ...actorBindings(user, editor), ...contact)
     : db.prepare(`INSERT INTO knowledge_posts
         (id,team_id,author_id,created_at,contact_id,type,title,summary,body,source,context,business_idea,status,published_at,updated_at,mutation_id)
         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${actorAllowed()} AND ${knowledgeActiveContact}`)
@@ -300,7 +302,7 @@ async function saveKnowledgePost(db, user, now, existingId, body) {
     knowledgeAudit(db, user, action, id, when, null, mutation),
   ]);
   if (!saved.meta.changes) {
-    await requireActor(db, user);
+    await requireActor(db, user, editor);
     if (input.contact && !await first(db, 'SELECT 1 FROM memberships WHERE team_id=? AND user_id=? AND active=1', team, input.contact)) {
       fail(400, 'กรุณาเลือกผู้ติดต่อที่เป็นสมาชิกของทีม');
     }
@@ -310,8 +312,8 @@ async function saveKnowledgePost(db, user, now, existingId, body) {
 }
 
 async function archiveKnowledgePost(db, user, now, id, body) {
-  if (user.role !== 'admin') forbidden();
-  const existing = await first(db, `${knowledgeVisible} AND p.id=? AND viewer.role='admin' AND p.status='published'`,
+  if (!isManager(user)) forbidden();
+  const existing = await first(db, `${knowledgeVisible} AND p.id=? AND viewer.role IN ('admin','lead') AND p.status='published'`,
     user.id, user.team_id, id);
   if (!existing) notFound();
   if (textField(body.version, 'เวอร์ชันข้อมูล', 64) !== existing.updated_at) conflict();
@@ -320,19 +322,19 @@ async function archiveKnowledgePost(db, user, now, id, body) {
   const mutationId = crypto.randomUUID();
   const [saved] = await db.batch([
     db.prepare(`UPDATE knowledge_posts SET status='archived',archive_reason=?,updated_at=?,mutation_id=?
-      WHERE team_id=? AND id=? AND status='published' AND updated_at=? AND ${actorAllowed('admin')}`)
-      .bind(reason, when, mutationId, user.team_id, id, existing.updated_at, ...actorBindings(user, 'admin')),
+      WHERE team_id=? AND id=? AND status='published' AND updated_at=? AND ${actorAllowed('manager')}`)
+      .bind(reason, when, mutationId, user.team_id, id, existing.updated_at, ...actorBindings(user, 'manager')),
     knowledgeAudit(db, user, 'knowledge.archive', id, when, JSON.stringify({ reason }), [user.team_id, id, mutationId]),
   ]);
   if (!saved.meta.changes) {
-    await requireActor(db, user, 'admin');
+    await requireActor(db, user, 'manager');
     conflict();
   }
   return { id };
 }
 
 async function mergeKnowledgeTags(db, user, now, body) {
-  if (user.role !== 'admin') forbidden();
+  if (!isManager(user)) forbidden();
   const from = knowledgeTagKey(textField(body.from, 'แท็กต้นทาง', 50));
   const to = knowledgeTagKey(textField(body.to, 'แท็กปลายทาง', 50));
   if (from === to) fail(400, 'กรุณาเลือกแท็กต้นทางและปลายทางคนละแท็ก');
@@ -349,9 +351,9 @@ async function mergeKnowledgeTags(db, user, now, body) {
       SELECT ?,?,?,'knowledge.tags.merge',destination.tag_key,
         json_build_object('from',source.name,'to',destination.name)::text,?
       FROM tags source JOIN tags destination ON destination.team_id=source.team_id
-      WHERE source.team_id=? AND source.tag_key=? AND destination.tag_key=? AND ${actorAllowed('admin')}
+      WHERE source.team_id=? AND source.tag_key=? AND destination.tag_key=? AND ${actorAllowed('manager')}
         AND ${visibleTag('source')} AND ${visibleTag('destination')}`)
-      .bind(event, team, user.id, now, team, from, to, ...actorBindings(user, 'admin')),
+      .bind(event, team, user.id, now, team, from, to, ...actorBindings(user, 'manager')),
     db.prepare(`INSERT INTO post_tags(team_id,post_id,tag_key)
       SELECT team_id,post_id,? FROM post_tags WHERE team_id=? AND tag_key=? AND ${checked}
       ON CONFLICT(team_id,post_id,tag_key) DO NOTHING`)
@@ -364,7 +366,7 @@ async function mergeKnowledgeTags(db, user, now, body) {
       .bind(team, from, to, event, team),
   ]);
   if (!started.meta.changes) {
-    await requireActor(db, user, 'admin');
+    await requireActor(db, user, 'manager');
     notFound();
   }
   return { id: to };

@@ -72,8 +72,8 @@ test('members comment, edit their own comment, and only the author or an admin d
   assert.equal((await req(path, 'demo-colleague', edit)).status, 409);
   assert.equal((await detail(req, 'demo-member')).comments[0].body, 'แก้ข้อความแล้ว');
 
-  assert.equal((await req(path + '/delete', 'demo-lead', {})).status, 403);
-  assert.equal((await req(path + '/delete', 'demo-admin', {})).status, 200);
+  assert.equal((await req(path + '/delete', 'demo-member', {})).status, 403);
+  assert.equal((await req(path + '/delete', 'demo-lead', {})).status, 200);
   assert.deepEqual((await detail(req, 'demo-member')).comments, []);
   const actions = (await db.prepare("SELECT action,details FROM audit_events WHERE action LIKE 'knowledge.comment%' ORDER BY created_at,action").bind().all()).results.map((row) => row.action).sort();
   assert.deepEqual(actions, ['knowledge.comment.add', 'knowledge.comment.delete', 'knowledge.comment.edit']);

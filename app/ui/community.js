@@ -39,7 +39,7 @@ function communityRow(topic, params) {
     <div class="forum-summary">
       <div class="forum-labels">${pill(category.title, topic.category)}${topic.solution_reply_id ? pill('มีคำตอบที่ช่วยได้', 'green', 'status-success') : ''}
         ${topic.status === 'closed' ? pill('ปิดรับคำตอบ') : ''}${topic.pinned_at ? pill('ปักหมุด', 'blue') : ''}
-        ${topic.hidden_at ? pill('ซ่อนอยู่ · เห็นเฉพาะผู้ดูแล', 'red') : ''}</div>
+        ${topic.hidden_at ? pill('ซ่อนอยู่ · เห็นเฉพาะผู้ดูแลและหัวหน้าทีม', 'red') : ''}</div>
       <h3><a href="${esc(communityTopicLink(topic, params))}">${esc(topic.title)}</a></h3>
       ${topic.body ? `<p class="forum-excerpt">${esc(topic.body)}</p>` : ''}
       <div class="forum-meta"><span>${esc(topic.author_name)}</span><span>${esc(timeLabel(topic.last_activity_at))}</span></div>

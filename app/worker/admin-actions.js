@@ -323,7 +323,7 @@ async function runAdminAction(db, user, now, body) {
   if (!preview && needsReason && !reason) fail(400, 'กรุณาระบุเหตุผล');
   const expected = textField(body.expected, 'ผลที่ยืนยัน', 64, false);
   return db.transaction(async (tx) => {
-    await requireActor(tx, user, 'admin');
+    await requireActor(tx, user, adminCapabilities[capability].length === 1 ? 'admin' : 'manager');
     const plan = await planner(tx, user, now, body, ids, kind, reason);
     const token = await planToken(name, plan.changes);
     if (preview) {

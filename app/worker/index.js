@@ -117,8 +117,11 @@ async function writeRoute(path, db, user, now, body) {
   if (kind === 'skills' && operation === undefined) return saveDemand(db, user, now, id, body);
   if (kind !== 'settings') notFound();
   if (id === 'sites') return saveSite(db, user, operation, body);
-  if (user.role !== 'admin') forbidden();
-  if (id === 'members' && operation === undefined) return saveMember(db, user, now, body);
+  if (!isManager(user)) forbidden();
+  if (id === 'members' && operation === undefined) {
+    if (user.role !== 'admin') forbidden();
+    return saveMember(db, user, now, body);
+  }
   if (id === 'assignments' && operation === undefined) return assignSite(db, user, body);
   if (id === 'periods') return savePeriod(db, user, operation, body);
   notFound();

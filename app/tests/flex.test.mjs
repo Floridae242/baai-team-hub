@@ -160,7 +160,7 @@ test('moving deadlines changes only unsent rounds and records who did it', async
   const due = async (id) => (await db.prepare('SELECT due_at FROM reporting_periods WHERE id=?').bind(id).first()).due_at;
   const sentBefore = await due('atlas-before');
   const body = { period_id: one, scope: 'following', days: 7, expected: [one, two] };
-  assert.equal((await req('period-shift', 'demo-lead', body)).status, 403);
+  assert.equal((await req('period-shift', 'demo-member', body)).status, 403);
   assert.equal((await req('period-shift', 'demo-admin', { ...body, expected: [one] })).status, 409);
   const audits = await count('audit_events');
   assert.deepEqual((await req('period-shift', 'demo-admin', body)).data, { changed: 2 });

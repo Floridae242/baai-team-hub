@@ -1,3 +1,6 @@
+// Admin and team lead manage content alike; people and system settings stay with the admin.
+const isManager = () => ['admin', 'lead'].includes(state.user.role);
+const isAdminRole = () => state.user.role === 'admin';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const brandIcon = '<img class="app-icon" src="/assets/baai/pixel/brand/app-icon.png" width="40" height="40" alt="">';

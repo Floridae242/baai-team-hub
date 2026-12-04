@@ -129,7 +129,7 @@ async function skillRows(db, user, now, get) {
       id: row.id, title: row.title,
       sub: [`${row.starts_on} ถึง ${row.ends_on}`, 'ความต้องการ' + priority[row.priority], row.site_name,
         'ผู้เสนอ: ' + row.created_by_name, row.updated_by_name && 'แก้ล่าสุด: ' + row.updated_by_name].filter(Boolean).join(' · '),
-      badges: [row.status === 'open' ? badge('เปิด', 'green') : badge('เก็บถาวร'), ...(row.status === 'open' && !row.confirmed_at ? [badge('รอหัวหน้าทีมยืนยัน', 'orange')] : [])],
+      badges: [row.status === 'open' ? badge('เปิด', 'green') : badge('เก็บถาวร'), ...(row.status === 'open' && !row.confirmed_at ? [badge('รอยืนยันช่วง', 'orange')] : [])],
       href: hrefTo('skills', { id: row.id }),
       actions: ['skill.edit', row.status === 'open' ? 'skill.archive' : 'skill.restore'],
       csv: { title: row.title, status: row.status === 'open' ? 'เปิด' : 'เก็บถาวร', priority: priority[row.priority], starts_on: row.starts_on,
@@ -255,7 +255,7 @@ async function portfolioRows(db, user, now, get) {
   return rows.filter((row) => (!get('audience') || row.audience === get('audience')) && found(row, get('q'), ['display_name']))
     .map((row) => ({
       id: row.id, title: row.display_name, sub: 'ผู้ชม: ' + (row.audience === 'team' ? 'ทั้งทีม' : 'เจ้าของและหัวหน้าทีม'),
-      badges: [], href: row.audience === 'team' || row.id === user.id ? hrefTo('learning', { member: row.id }) : undefined,
+      badges: [], href: row.audience === 'team' || row.id === user.id || user.role === 'lead' ? hrefTo('learning', { member: row.id }) : undefined,
       actions: row.audience === 'team' && row.id !== user.id ? ['portfolio.restrict'] : [],
     }));
 }
@@ -305,7 +305,7 @@ const adminSections = {
     simple('status', 'สถานะ', [['active', 'ใช้งาน'], ['archived', 'เก็บถาวร']]), simple('type', 'ประเภท', [['skill', 'ทักษะ'], ['technology', 'เทคโนโลยี']])] },
   skills: { rows: skillRows, bulk: ['skill.archive'], filters: () => [
     simple('status', 'สถานะ', [['open', 'เปิด'], ['closed', 'เก็บถาวร']]), simple('priority', 'ความต้องการ', [['high', 'สูง'], ['medium', 'กลาง'], ['low', 'ต่ำ']]),
-    simple('filter', 'ที่ต้องจัดการ', [['unconfirmed', 'รอหัวหน้าทีมยืนยัน']])] },
+    simple('filter', 'ที่ต้องจัดการ', [['unconfirmed', 'รอยืนยันช่วง']])] },
   requests: { rows: requestRows, filters: () => [
     simple('status', 'สถานะ', [['waiting', 'รอตอบรับ'], ['info', 'ขอข้อมูลเพิ่ม'], ['active', 'กำลังช่วย'], ['done', 'เสร็จ'], ['declined', 'ปฏิเสธ'], ['cancelled', 'ยกเลิก']]),
     simple('filter', 'ที่ต้องจัดการ', [['waiting', 'รอตอบรับ']])] },
@@ -319,8 +319,13 @@ const adminSections = {
     simple('person', 'คน', (await memberNames(db, user.team_id)).filter((row) => row.active).map((row) => [row.id, row.display_name]))] },
 };
 
+// Sections about people are for the admin; the rest is content both managers look after.
+const adminOnlySections = ['members'];
+const maySee = (user, section) => user.role === 'admin' || !adminOnlySections.includes(section);
+
 async function adminRowsOf(db, user, now, section, params) {
   if (!Object.hasOwn(adminSections, section)) notFound();
+  if (!maySee(user, section)) forbidden();
   const get = (key) => {
     const value = textField(params.get(key), 'ตัวกรอง', 120, false) ?? '';
     return key === 'q' ? value.toLowerCase() : value;
@@ -343,24 +348,24 @@ const attentionCards = [
   { key: 'followup_due', label: 'การติดตามลูกค้าที่เลยวัน', section: 'periods', filter: 'followup_due' },
   { key: 'site_no_upcoming', label: 'ไซต์ที่ยังไม่มีรอบถัดไป', section: 'sites', filter: 'no_upcoming' },
   { key: 'request_waiting', label: 'คำขอช่วยงานที่รอตอบรับ', section: 'requests', filter: 'waiting' },
-  { key: 'skill_unconfirmed', label: 'ทักษะที่รอหัวหน้าทีมยืนยัน', section: 'skills', filter: 'unconfirmed' },
+  { key: 'skill_unconfirmed', label: 'ทักษะที่รอยืนยันช่วง', section: 'skills', filter: 'unconfirmed' },
   { key: 'inactive_holding', label: 'สมาชิกที่ปิดแล้วแต่ยังถืองาน', section: 'members', filter: 'inactive_with_work' },
 ];
 
 async function adminOverview(db, user, now, env) {
   const cards = [];
-  for (const card of attentionCards) {
+  for (const card of attentionCards.filter((item) => maySee(user, item.section))) {
     const rows = await adminRowsOf(db, user, now, card.section, new URLSearchParams({ filter: card.filter }));
     if (rows.length) cards.push({ ...card, count: rows.length });
   }
-  return { cards, checked_at: now, status: await systemStatus(db, now, env) };
+  return { cards, checked_at: now, status: user.role === 'admin' ? await systemStatus(db, now, env) : null };
 }
 
 // One box over everything the admin may open. Drafts and private requests are not searched.
 async function adminSearch(db, user, now, params) {
   const q = textField(params.get('q'), 'คำค้น', 120);
   const groups = [];
-  for (const [section, label] of [['members', 'สมาชิก'], ['sites', 'ไซต์'], ['proposals', 'ข้อเสนอ NDP'], ['skills', 'ทักษะ'], ['knowledge', 'โพสต์'], ['community', 'ชุมชน']]) {
+  for (const [section, label] of [['members', 'สมาชิก'], ['sites', 'ไซต์'], ['proposals', 'ข้อเสนอ NDP'], ['skills', 'ทักษะ'], ['knowledge', 'โพสต์'], ['community', 'ชุมชน']].filter(([name]) => maySee(user, name))) {
     const rows = await adminRowsOf(db, user, now, section, new URLSearchParams({ q }));
     if (rows.length) groups.push({ section, label, total: rows.length, rows: rows.slice(0, 5).map(({ id, title, sub, href }) => ({ id, title, sub, href })) });
   }

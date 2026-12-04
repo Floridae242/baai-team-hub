@@ -156,17 +156,17 @@ async function refresh(focus = false) {
 function render(focus = false) {
   const sequence = ++routeRender;
   const { page, params } = route();
-  if (page === 'overview' && params.has('settings') && state.user.role !== 'admin') {
+  if (page === 'overview' && params.has('settings') && !isManager()) {
     params.delete('settings');
     history.replaceState(null, '', '#overview');
-    showNotice('เฉพาะผู้ดูแลเปิดตั้งค่าทีมได้', false, '', false);
+    showNotice('เฉพาะผู้ดูแลและหัวหน้าทีมเปิดตั้งค่าทีมได้', false, '', false);
   }
-  if (page === 'admin' && state.user.role !== 'admin') {
+  if (page === 'admin' && !isManager()) {
     history.replaceState(null, '', '#overview');
-    showNotice('เฉพาะผู้ดูแลเปิด Admin Center ได้', false, '', false);
+    showNotice('เฉพาะผู้ดูแลและหัวหน้าทีมเปิด Admin Center ได้', false, '', false);
     return render(focus);
   }
-  const isSettings = page === 'overview' && params.has('settings') && state.user.role === 'admin';
+  const isSettings = page === 'overview' && params.has('settings') && isManager();
   const isKnowledge = knowledgePages.includes(page);
   // Leaving the editor drops an unsaved layout; the hash handler has already asked.
   if (page !== 'learning' || !params.get('edit')) portfolioDraft = null;
@@ -190,7 +190,7 @@ function render(focus = false) {
       ${state.unread ? `<span class="bell-count" aria-hidden="true">${state.unread > 99 ? '99+' : state.unread}</span>` : ''}</a>
     <div class="toptools">${!isSettings && (page === 'overview' || viewPageNames.includes(page)) && page !== 'calendar' ?
       `<button type="button" class="btn secondary view-open" data-action="view-settings">${icon('filter')}<span>ปรับมุมมอง</span></button>` : ''}
-    ${state.user.role === 'admin' && page !== 'admin' ? buttonLink(link('admin'), 'Admin Center', 'secondary', 'settings') : ''}
+    ${isManager() && page !== 'admin' ? buttonLink(link('admin'), 'Admin Center', 'secondary', 'settings') : ''}
     ${state.demo ? '<div class="demo-control"><label for="demo-role">บัญชีทดลอง</label><select id="demo-role"></select></div>' : ''}
     ${state.employee ? `<div class="employee-badge">${icon('profile')}<span>
       <strong>${esc(state.employee.name || state.user.display_name)}</strong>
@@ -518,7 +518,7 @@ document.addEventListener('change', async (event) => {
     try {
       await request('/__demo', { role: control.value });
       if (!await refresh()) return;
-      if (previous.params.has('settings') && state.user.role !== 'admin') location.hash = '#overview';
+      if (previous.params.has('settings') && !isManager()) location.hash = '#overview';
     } catch (error) {
       render();
       showNotice(error.message, true);

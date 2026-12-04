@@ -87,12 +87,12 @@ function proposalForm(item = {}) {
 }
 
 function demandForm(item = {}) {
-  const lead = state.user.role === 'lead';
+  const lead = isManager();
   const sites = state.sites.filter((site) => site.active || site.id === item.site_id);
   // Once the lead has agreed the period and level, only the lead moves them.
   const locked = !lead && Boolean(item.confirmed_at);
   const agreed = locked ? hidden('priority', item.priority) + hidden('starts_on', item.starts_on) + hidden('ends_on', item.ends_on) +
-    '<p class="field-hint">ช่วงและระดับที่ยืนยันแล้วแก้ได้เฉพาะหัวหน้าทีม</p>' :
+    '<p class="field-hint">ช่วงและระดับที่ยืนยันแล้วแก้ได้เฉพาะหัวหน้าทีมหรือผู้ดูแล</p>' :
     select('priority', 'ระดับความต้องการ', item.priority, badgeChoices('priority'), { placeholder: 'เลือกระดับความต้องการ' }) +
     pair(field('starts_on', 'คาดว่าเริ่มใช้', item.starts_on, { type: 'date' }), field('ends_on', 'ถึง', item.ends_on, { type: 'date' }));
   formDialog(item.id ? 'แก้ไขหัวข้อทักษะ' : 'เสนอทักษะที่ทีมต้องการ', '',

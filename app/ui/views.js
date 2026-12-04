@@ -101,12 +101,12 @@ function ctc(params) {
         ${item.can_edit && (!item.waived || item.update_id) ? action('update', item.update_id ? 'แก้ไขรายงาน' : 'เขียนอัปเดต', item.id) : ''}
         ${textLink(link('ctc', context), 'ดูรายละเอียด', true)}
       </div>
-      <p class="sub">${item.assigned ? 'ฉันดูแล' : item.author_name ? 'ผู้ส่ง ' + esc(item.author_name) : 'ผู้รับผิดชอบ: ดูได้เฉพาะผู้ดูแล'}
+      <p class="sub">${item.assigned ? 'ฉันดูแล' : item.author_name ? 'ผู้ส่ง ' + esc(item.author_name) : 'ยังไม่มีผู้ส่ง'}
       · วันติดตาม ${item.followup_on ? esc(longDay(item.followup_on)) : 'ยังไม่ระบุ'}</p>
     </article>`;
   };
   const knowledgeSite = selected || state.sites.find((site) => site.id === detail?.site_id);
-  const canAddSite = state.user.team_slug === 'baai' || state.user.role === 'admin';
+  const canAddSite = state.user.team_slug === 'baai' || isManager();
   return heading('อัปเดตไซต์ CTC', 'ดูแลไซต์ลูกค้าเดิม และส่งต่อวิธีแก้ปัญหาหรือบทเรียนที่ทีมใช้ซ้ำได้',
     canAddSite ? action('site', 'เพิ่มไซต์', '', 'primary') : '', 'ctc', 'ctc') +
     (canAddSite ? '' : '<p class="work-permission sub">หากต้องการเพิ่มไซต์ใหม่ ให้ติดต่อผู้ดูแลทีม</p>') +
@@ -176,7 +176,7 @@ function ndp(params) {
     ${description('วิธีนำมาใช้กับทีม', item.team_use)}${description('สิ่งที่จะทดลอง', item.next_action)}
     ${item.owner_name ? description('ผู้รับผิดชอบ', item.owner_name) : ''}${description('กลุ่มลูกค้าเป้าหมาย', item.target_customers)}${description('ไอเดียต่อยอดขาย', item.sales_note)}</dl>
     <div class="row-actions">${item.reference_url ? `<a class="btn secondary" target="_blank" rel="noopener noreferrer" href="${esc(item.reference_url)}">${icon('external-link')}เปิดลิงก์อ้างอิง</a>` : ''}
-    ${!item.archived_at && (state.user.role === 'admin' || canWriteProposals(state.user)) ? action('proposal', 'แก้ไขข้อเสนอ', item.id) : ''}</div>
+    ${!item.archived_at && (isManager() || canWriteProposals(state.user)) ? action('proposal', 'แก้ไขข้อเสนอ', item.id) : ''}</div>
     <div class="row-actions">${findHelpButton('ndp', item.id)}</div>${sourceRequests('ndp', item.id)}
     <div data-evidence="ndp:${esc(item.id)}"></div>
   </div>`, textLink(link('ndp', listing), 'กลับรายการ', true)) + topicSpace('ndp', item.id) : id ? panel('รายละเอียดข้อเสนอ', empty('ไม่พบข้อเสนอนี้')) : '';
@@ -247,8 +247,8 @@ function skillDetail(item) {
       ${description('การประเมินตนเองของฉัน', text)}${description('ตัวอย่างงานของฉัน', item.my_evidence)}
       ${description('การตอบของทีม', `ตอบแล้ว ${item.answered}/${state.members.length} คน`)}</dl>
     <div class="row-actions">${item.status === 'open' ? action('assessment', item.my_level === null ? 'ประเมินทักษะของฉัน' : 'แก้ไขการประเมิน', item.id, 'primary') : ''}
-    ${action('demand', state.user.role === 'lead' ? 'แก้ไขหัวข้อ / สถานะ' : 'แก้ไขหัวข้อ', item.id)}
-    ${state.user.role === 'lead' ? action('demand-confirm', item.confirmed_at ? 'แก้ช่วงที่ยืนยัน' : 'ยืนยันช่วงใช้จริง', item.id) : ''}
+    ${action('demand', isManager() ? 'แก้ไขหัวข้อ / สถานะ' : 'แก้ไขหัวข้อ', item.id)}
+    ${isManager() ? action('demand-confirm', item.confirmed_at ? 'แก้ช่วงที่ยืนยัน' : 'ยืนยันช่วงใช้จริง', item.id) : ''}
     ${findHelpButton('skill', item.id, 'หาคนที่มีทักษะนี้')}</div>
     <div class="row-actions">${[['เปิดลิงก์ประกอบ', item.link_url], ['หลักฐานของฉัน', item.my_evidence_url]].filter(([, url]) => url)
       .map(([title, url]) => `<a class="textbtn" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${title}</a>`).join('')}</div>
@@ -266,11 +266,12 @@ function resultTable(results) {
 }
 
 function settings() {
-  return heading('ตั้งค่าทีม', 'กำหนดสมาชิก สิทธิ์ ไซต์ ผู้รับผิดชอบ และรอบรายงาน',
+  return heading('ตั้งค่าทีม', isAdminRole() ? 'กำหนดสมาชิก สิทธิ์ ไซต์ ผู้รับผิดชอบ และรอบรายงาน' : 'จัดการไซต์ ผู้รับผิดชอบ และรอบรายงาน',
     buttonLink(link('admin'), 'กลับ Admin Center')) + '<div id="settings-content"><p role="status">กำลังโหลดการตั้งค่า…</p></div>';
 }
 
 function settingsContent(config) {
+  const people = isAdminRole();
   const sitesWithPeriods = new Set(state.periods.map((period) => period.site_id));
   const sites = state.sites.map((site) => `<article class="compact-item">
     <div class="itemtop"><h3>${esc(site.site_code)} · ${esc(site.name)}</h3>
@@ -279,7 +280,7 @@ function settingsContent(config) {
     <div class="row-actions">${action('site', 'แก้ไขไซต์', site.id)}${action('assign', 'จัดการผู้รับผิดชอบ', site.id)}
     ${site.active && site.cadence !== 'custom' && sitesWithPeriods.has(site.id) ?
       action('next-period', 'สร้างรอบถัดไป', site.id) : ''}</div></article>`).join('');
-  const members = config.members.map((member) => `<article class="compact-item">
+  const members = !people ? '' : config.members.map((member) => `<article class="compact-item">
     <div class="itemtop"><h3>${esc(member.display_name)}</h3><div class="badges">${state.user.team_slug !== 'baai' && member.can_propose ? pill('ส่งข้อเสนอ NDP ได้', 'blue') : ''}
     ${pill(member.active ? 'ใช้งาน' : 'ปิดใช้งาน', member.active ? 'green' : '')}</div></div>
     <p>${labels.role[member.role]} · ${esc(member.identity_subject)}</p>${action('member', 'แก้ไขสมาชิก', member.id)}</article>`).join('');
@@ -287,7 +288,7 @@ function settingsContent(config) {
     <div class="itemtop"><h3>${esc(item.site_name)} · ${esc(range(item))}</h3>${badge('reports', item.report_status)}</div>
     <p>กำหนดส่ง ${esc(timeLabel(item.due_at))}</p>${action('period', 'แก้ไขรอบ', item.id)}</article>`).join('');
   return `<div class="grid"><div>
-    ${panel('สมาชิกและสิทธิ์', members || empty('ยังไม่มีสมาชิก'), action('member', 'เพิ่มสมาชิก'), 'permissions')}
+    ${people ? panel('สมาชิกและสิทธิ์', members || empty('ยังไม่มีสมาชิก'), action('member', 'เพิ่มสมาชิก'), 'permissions') : ''}
     ${panel('ไซต์และผู้รับผิดชอบ', sites || empty('ยังไม่มีไซต์'), action('site', 'เพิ่มไซต์'), 'site')}
   </div><div>${panel('รอบรายงาน', periods || empty('ยังไม่มีรอบรายงาน'),
     state.sites.some((site) => site.active) ? action('period', 'เพิ่มรอบรายงาน') : '', 'reporting-period')}</div></div>`;
