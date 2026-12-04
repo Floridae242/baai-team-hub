@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createPglite } from '../db/adapter.mjs';
-import { migrate } from '../db/migrate.mjs';
+import { assertNoDemoData, migrate } from '../db/migrate.mjs';
 import { BAAI, demoRoles, seedDemo, seedDemoCommunity, seedKnowledge } from './seed.mjs';
 import worker from '../dist/server/index.js';
 
@@ -44,12 +44,17 @@ async function checkExistingDemo(db) {
 }
 
 // Real Google sign-in on this machine. The first admin comes from the environment, never from source.
-async function addLocalAdmin(db, value) {
+function localAdminSubject(value) {
   const email = value?.trim().toLowerCase();
   if (!email || !email.includes('@')) throw new Error('Set BAAI_LOCAL_ADMIN_EMAIL to your Google account email.');
-  const subject = 'google:' + email;
+  return 'google:' + email;
+}
+
+async function addLocalAdmin(db, value, name) {
+  const subject = localAdminSubject(value);
+  const displayName = name?.trim().slice(0, 100) || subject.slice('google:'.length).split('@')[0];
   await db.prepare('INSERT INTO users(id,identity_subject,display_name) VALUES(?,?,?) ON CONFLICT(identity_subject) DO NOTHING')
-    .bind(randomUUID(), subject, email.split('@')[0]).run();
+    .bind(randomUUID(), subject, displayName).run();
   await db.prepare(`INSERT INTO memberships(team_id,user_id,role,active)
     SELECT ?,id,'admin',1 FROM users WHERE identity_subject=?
     ON CONFLICT(team_id,user_id) DO UPDATE SET role='admin',active=1`).bind(BAAI, subject).run();
@@ -75,7 +80,7 @@ async function addTestMembers(db) {
   }
 }
 
-async function openDemo(path, google, empty) {
+async function openDemo(path, google, empty, fresh) {
   const dataDir = path === ':memory:' ? undefined : path;
   const unlock = dataDir ? lockDemo(dataDir) : () => {};
   let DB;
@@ -85,6 +90,13 @@ async function openDemo(path, google, empty) {
   };
   try {
     DB = await createPglite({ dataDir });
+    // A fresh system gets the tables and its admin, with no sample content.
+    if (fresh) {
+      await assertNoDemoData(DB);
+      await migrate(DB);
+      await addLocalAdmin(DB, google.BAAI_LOCAL_ADMIN_EMAIL, google.BAAI_LOCAL_ADMIN_NAME);
+      return { DB, close };
+    }
     await checkExistingDemo(DB);
     await migrate(DB);
     if (empty) {
@@ -103,9 +115,13 @@ async function openDemo(path, google, empty) {
 }
 
 // `empty` is for tests only: no sample content, and the app runs without its demo mode, as a deployment does.
-export async function createDemoServer(path, { google, empty = false, uploads } = {}) {
+// `fresh` is a real start on this machine: Google sign-in, no sample content, and any account that signs in joins as a member.
+export async function createDemoServer(path, { google, empty = false, fresh = false, uploads } = {}) {
+  if (fresh && !google) throw new Error('A fresh system signs in with Google; set BAAI_AUTH_MODE=google.');
+  if (fresh) localAdminSubject(google.BAAI_LOCAL_ADMIN_EMAIL);
+  const openSignUp = fresh ? { LOCAL_OPEN_SIGNUP: true } : {};
   if (empty && path !== ':memory:') throw new Error('An empty test team lives in memory only.');
-  const { DB, close } = await openDemo(path, google, empty);
+  const { DB, close } = await openDemo(path, google, empty, fresh);
   let googleEnv;
   const server = http.createServer(async (req, res) => {
     try {
@@ -161,7 +177,7 @@ export async function createDemoServer(path, { google, empty = false, uploads } 
       const response = await worker.fetch(new Request(url, {
         method: req.method, headers,
         ...(hasBody ? { body: Readable.toWeb(req), duplex: 'half' } : {}),
-      }), google ? { DB, ...googleEnv } : empty ? { DB, BAAI_AUTH_MODE: 'sites', BAAI_FILE_UPLOADS: uploads } : { DB, LOCAL_DEMO: true });
+      }), google ? { DB, ...googleEnv, ...openSignUp } : empty ? { DB, BAAI_AUTH_MODE: 'sites', BAAI_FILE_UPLOADS: uploads } : { DB, LOCAL_DEMO: true });
       const responseHeaders = Object.fromEntries(response.headers);
       // Sign-in sets two cookies at once, which a plain object would collapse into one.
       const cookies = response.headers.getSetCookie();
@@ -183,8 +199,10 @@ export async function createDemoServer(path, { google, empty = false, uploads } 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const google = process.env.BAAI_AUTH_MODE === 'google' ? process.env : undefined;
   if (google) googleEnvironment(google, 0);
-  const demoPath = resolve(process.env.BAAI_DEMO_DB || (google ? '.local/google-pg' : '.local/demo-pg'));
-  const server = await createDemoServer(demoPath, { google });
+  const fresh = process.env.BAAI_FRESH === '1';
+  const demoPath = resolve(fresh ? process.env.BAAI_FRESH_DB || '.local/fresh-pg' :
+    process.env.BAAI_DEMO_DB || (google ? '.local/google-pg' : '.local/demo-pg'));
+  const server = await createDemoServer(demoPath, { google, fresh });
   // Flush the database before the process ends.
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
@@ -193,6 +211,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     });
   }
   server.listen(Number(process.env.PORT || 4173), '127.0.0.1', () => {
-    console.log(`BAAI Team Hub ${google ? 'with Google sign-in' : 'demo'}: http://localhost:` + server.address().port);
+    console.log(`BAAI Team Hub ${fresh ? 'fresh start with Google sign-in' : google ? 'with Google sign-in' : 'demo'}: http://localhost:` + server.address().port);
   });
 }

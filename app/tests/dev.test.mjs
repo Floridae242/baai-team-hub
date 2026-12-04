@@ -41,3 +41,21 @@ test('a database that holds other accounts is refused as a demo database', async
   await db.close();
   await assert.rejects(createDemoServer(path), /BAAI_DEMO_DB/);
 });
+
+test('a fresh system needs Google, keeps its data across restarts and refuses a demo database', async (t) => {
+  const google = { GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'test-only', BAAI_LOCAL_ADMIN_EMAIL: 'admin@gmail.com' };
+  await assert.rejects(createDemoServer(':memory:', { fresh: true }), /Google/);
+  await assert.rejects(createDemoServer(':memory:', { fresh: true, google: { ...google, BAAI_LOCAL_ADMIN_EMAIL: '' } }), /BAAI_LOCAL_ADMIN_EMAIL/);
+  const demoPath = folder(t);
+  await new Promise((resolve) => createDemoServer(demoPath).then(async (server) => { await start(t, server); server.close(resolve); }));
+  await assert.rejects(createDemoServer(demoPath, { fresh: true, google }), /demo data/);
+  const path = folder(t);
+  const db = await createPglite({ dataDir: path });
+  await migrate(db);
+  await db.prepare("INSERT INTO users VALUES ('real','google:admin@gmail.com','Real')").bind().run();
+  await db.close();
+  const server = await createDemoServer(path, { fresh: true, google });
+  await start(t, server);
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/health`)).status, 200);
+  await stop(server);
+});

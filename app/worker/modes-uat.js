@@ -7,5 +7,6 @@ function authMode(env) {
 const developerIdentity = async () => null;
 const signInProviderFor = (mode, url, env) => entraProvider(url, env);
 const developerPage = () => null;
+const developerEnrol = async () => null;
 const isDemoMode = () => false;
 const bootstrapSubject = (configured) => configured;

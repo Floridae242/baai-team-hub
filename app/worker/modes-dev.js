@@ -30,6 +30,26 @@ function developerPage(url, env) {
   return env.LOCAL_DEMO === true && url.pathname === '/demo-sources/aar-power-bi' ? asset(DEMO_AAR, 'text/html') : null;
 }
 
+// Only the fresh system on a developer's machine sets this, as a real boolean that no environment text can produce.
+// An account with no membership joins as a member; a membership that was closed stays closed.
+async function developerEnrol(env, slug, subject) {
+  if (env.LOCAL_OPEN_SIGNUP !== true) return null;
+  const name = subject.slice(subject.indexOf(':') + 1).split('@')[0].slice(0, 100);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO users(id,identity_subject,display_name) VALUES(?,?,?) ON CONFLICT(identity_subject) DO NOTHING')
+      .bind(crypto.randomUUID(), subject, name),
+    env.DB.prepare(`WITH added AS (
+        INSERT INTO memberships(team_id,user_id,role,active)
+        SELECT t.id,u.id,'member',1 FROM teams t JOIN users u ON u.identity_subject=? WHERE t.slug=?
+        ON CONFLICT(team_id,user_id) DO NOTHING RETURNING team_id,user_id
+      )
+      INSERT INTO audit_events(id,team_id,actor_id,action,target_id,details,created_at)
+      SELECT ?,team_id,user_id,'member_enrolled',user_id,NULL,? FROM added`)
+      .bind(subject, slug, crypto.randomUUID(), new Date().toISOString()),
+  ]);
+  return currentUser(env.DB, slug, subject);
+}
+
 const isDemoMode = (mode) => mode === 'demo';
 // Google subjects are lower-cased at sign-in; accept the address however it was typed.
 const bootstrapSubject = (configured) => (/^google:/i.test(configured) ? configured.toLowerCase() : configured);
