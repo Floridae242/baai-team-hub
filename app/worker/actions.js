@@ -277,7 +277,8 @@ async function saveMember(db, user, now, body) {
     const [, updated] = await db.batch([
       db.prepare(`INSERT INTO audit_events(id,team_id,actor_id,action,target_id,details,created_at)
         SELECT ?,m.team_id,?,'member_permissions_changed',m.user_id,
-          json_build_object('role',?::text,'active',?::integer,'can_propose',COALESCE(?::integer,m.can_propose))::text,?
+          json_build_object('before',json_build_object('role',m.role,'active',m.active,'can_propose',m.can_propose),
+            'after',json_build_object('role',?::text,'active',?::integer,'can_propose',COALESCE(?::integer,m.can_propose)))::text,?
         FROM memberships m WHERE m.team_id=? AND m.user_id=? AND ${actorAllowed('admin')}
           AND (m.role<>? OR m.active<>? OR m.can_propose<>COALESCE(?,m.can_propose))`)
         .bind(crypto.randomUUID(), user.id, role, active, canPropose, now,
@@ -375,7 +376,7 @@ async function assignSite(db, user, body) {
       WHERE s.team_id=? AND s.id=? AND ${actorAllowed('manager')}
       ON CONFLICT(team_id,site_id,user_id) DO NOTHING RETURNING site_id`, member, team, site, ...admin);
     if (inserted) {
-      await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, after: { assigned: true, owner: await displayName(db, member) } });
+      await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, before: { assigned: false }, after: { assigned: true, owner: await displayName(db, member) } });
       await db.transaction((tx) => notify(tx, user, new Date().toISOString(), [[member, 'assigned']], { kind: 'site', id: site }));
     } else {
       await requireActor(db, user, 'manager');
@@ -387,7 +388,7 @@ async function assignSite(db, user, body) {
     const removed = await first(db, `DELETE FROM site_assignments
       WHERE team_id=? AND site_id=? AND user_id=? AND ${actorAllowed('manager')} RETURNING site_id`, team, site, member, ...admin);
     if (!removed) await requireActor(db, user, 'manager');
-    else await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, after: { assigned: false, owner: await displayName(db, member) } });
+    else await auditEvent(db, user, new Date().toISOString(), 'ctc.assignment', site, { as_admin: true, before: { assigned: true, owner: await displayName(db, member) }, after: { assigned: false } });
   }
   return { ok: true };
 }
@@ -402,7 +403,7 @@ async function savePeriod(db, user, id, body) {
   const waived = optionalBoolean(body.waived, 'การยกเว้นรอบ') ? 1 : 0;
   const admin = actorBindings(user, 'manager');
   if (id) {
-    const old = await first(db, 'SELECT site_id,due_at FROM reporting_periods WHERE team_id=? AND id=?', team, id);
+    const old = await first(db, 'SELECT site_id,due_at,starts_on,ends_on,waived FROM reporting_periods WHERE team_id=? AND id=?', team, id);
     if (!old) notFound();
     if (old.site_id !== siteId) fail(400, 'รอบที่สร้างแล้วต้องอยู่ในไซต์เดิม');
     // The form sends what it opened with, so a change made meanwhile is not overwritten.
@@ -412,7 +413,9 @@ async function savePeriod(db, user, id, body) {
         AND ${actorAllowed('manager')} RETURNING id`,
       start, end, due, waived, team, id, siteId, previous, previous, ...admin);
     if (updated) {
-      await auditEvent(db, user, new Date().toISOString(), 'ctc.period.edit', id, { starts_on: start, ends_on: end, due_at: due, waived });
+      await auditEvent(db, user, new Date().toISOString(), 'ctc.period.edit', id, {
+        before: { starts_on: old.starts_on, ends_on: old.ends_on, due_at: old.due_at, waived: old.waived },
+        after: { starts_on: start, ends_on: end, due_at: due, waived } });
       if (old.due_at !== due) await db.transaction((tx) => notifyDeadline(tx, user, new Date().toISOString(), siteId, id));
       return updated;
     }

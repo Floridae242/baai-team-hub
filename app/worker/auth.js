@@ -162,6 +162,23 @@ async function authRoute(request, url, env) {
   notFound();
 }
 
+// Records how sign-in ended, and puts the reference on the error page the person sees.
+async function signInRoute(request, url, env) {
+  const response = await authRoute(request, url, env);
+  if (url.pathname !== '/auth/callback') return response;
+  const location = response.headers.get('Location') ?? '';
+  const problem = location.startsWith('/login') && new URL(location, url.origin).searchParams.get('signin');
+  if (!problem) {
+    await logEvent(env, 'SIGNIN_SUCCEEDED', { requestId: env.requestId });
+    return response;
+  }
+  const code = problem === 'hub' ? 'SIGNIN_UNAVAILABLE' : problem === 'employee' ? 'SIGNIN_DENIED' : 'SIGNIN_FAILED';
+  await logEvent(env, code, { requestId: env.requestId, details: { reason: problem } });
+  const headers = new Headers(response.headers);
+  headers.set('Location', location + '&ref=' + encodeURIComponent(env.requestId));
+  return new Response(null, { status: response.status, headers });
+}
+
 async function requestIdentity(request, url, env) {
   const mode = authMode(env);
   if (mode === 'google') {

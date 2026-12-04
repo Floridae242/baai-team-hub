@@ -55,6 +55,7 @@ const accessSteps = {
 
 function renderLogin({ demo = false, signIn, auth, support } = {}) {
   const result = new URLSearchParams(location.search).get('signin');
+  const reference = /^[0-9a-f-]{36}$/.exec(new URLSearchParams(location.search).get('ref') ?? '')?.[0];
   const message = Object.hasOwn(signInErrors, result) ? signInErrors[result] : '';
   const next = returnToWorkspace();
   const account = auth === 'google' || demo ? 'บัญชี Google ' : 'บัญชีบริษัท';
@@ -66,7 +67,7 @@ function renderLogin({ demo = false, signIn, auth, support } = {}) {
       <p class="sign-in-tagline">แชร์สิ่งที่รู้ · เรียนรู้ไปด้วยกัน</p>
       <h1 tabindex="-1">ยินดีต้อนรับสู่ BAAI Team Hub</h1>
       <p class="sign-in-lead">เข้าสู่ระบบด้วย${account}ที่ได้รับสิทธิ์ เพื่อดูความรู้ ชุมชน และงานของทีมไว้ในที่เดียว</p>
-      ${!demo && message ? `<p class="sign-in-status sign-in-error" role="alert">${esc(message)}</p>` : ''}
+      ${!demo && message ? `<p class="sign-in-status sign-in-error" role="alert">${esc(message)}${reference ? `<br><span class="reference">รหัสอ้างอิง ${reference}</span>` : ''}</p>` : ''}
       ${!demo && result === 'signedout' ? '<p class="sign-in-status" role="status">ออกจาก BAAI Team Hub แล้ว</p>' : ''}
       ${signInActions(demo, signIn, auth, next)}
       ${!demo && support && message ? `<p class="sign-in-note">ช่องทางติดต่อ: ${esc(support)}</p>` : ''}

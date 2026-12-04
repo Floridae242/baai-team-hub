@@ -41,10 +41,11 @@ const routes = [
   ['admin/overview'], ['admin/list?section=members'], ['admin/search?q=a'], ['admin/audit'], ['admin/status'],
   ['admin/action', { action: 'site.archive', ids: ['atlas'], preview: true }],
   ['admin/export', { section: 'members', preview: true }],
+  ['admin/logs'], ['admin/note', { body: 'บันทึกทดสอบ' }],
 ];
 
 // What a team lead is turned away from; everything else is content both managers look after.
-const adminOnly = ['admin/list?section=members', 'admin/audit', 'admin/status', 'admin/export'];
+const adminOnly = ['admin/list?section=members', 'admin/audit', 'admin/status', 'admin/export', 'admin/logs', 'admin/note'];
 
 test('only managers of this team reach the Admin Center, and people and system screens stay with the admin', async (t) => {
   const { req } = await setup(t);

@@ -147,8 +147,24 @@ function databaseFailure({ code, constraint }) {
 }
 
 export default {
+  version: BUILD_ID,
+  // Every response carries the reference that its log lines carry.
   async fetch(request, env) {
+    const requestId = env.requestId || crypto.randomUUID();
+    const response = await handle(request, { ...env, requestId });
+    const headers = new Headers(response.headers);
+    headers.set('x-request-id', requestId);
+    return new Response(response.body, { status: response.status, headers });
+  },
+};
+
+// A failure the user sees names the reference to look it up by.
+const withReference = (message, requestId) => `${message} (รหัสอ้างอิง ${requestId})`;
+
+async function handle(request, env) {
     const url = new URL(request.url);
+    const { requestId } = env;
+    const context = {};
     if (request.method === 'GET') {
       if (url.pathname === '/api/health') {
         try {
@@ -164,8 +180,12 @@ export default {
           await all(env.DB, 'SELECT reply_id FROM community_solution_events LIMIT 1');
           await all(env.DB, 'SELECT hidden_at FROM community_topics LIMIT 1');
           await all(env.DB, 'SELECT deleted_at FROM sites_all LIMIT 1');
+          await all(env.DB, 'SELECT seq FROM system_events LIMIT 1');
+          await all(env.DB, 'SELECT id FROM admin_notes LIMIT 1');
+          await all(env.DB, 'SELECT id FROM admin_note_revisions LIMIT 1');
           return respond({ ok: true });
-        } catch {
+        } catch (error) {
+          await logEvent(env, 'DB_CHECK_FAILED', { requestId: env.requestId, details: { error: error.code || error.name } });
           return respond({ ok: false }, 503);
         }
       }
@@ -185,12 +205,27 @@ export default {
         });
       }
     }
+    // Ids the request named; the log keeps only one that is a record of this team.
+    const targetIds = (result) => [url.pathname.split('/')[3], ...['topic_id', 'post_id', 'target_id', 'id', 'site_id'].map((key) => context.body?.[key]), result?.id];
+    const failed = async (status, message, details) => {
+      const upload = url.pathname === '/api/files' && request.method === 'POST';
+      const owner = { requestId, teamId: context.user?.team_id, userId: context.user?.id, targets: targetIds() };
+      const base = { ...owner, details: { status, method: request.method, route: routeName(url.pathname), ...details } };
+      if (context.user?.noticeFailed) await logEvent(env, 'NOTIFICATION_FAILED', base);
+      if (upload) await logEvent(env, 'FILE_UPLOAD_FAILED', { ...base, level: status >= 500 ? 'error' : 'warning' });
+      if (status >= 500) await logEvent(env, context.identified ? 'API_ERROR' : 'SIGNIN_UNAVAILABLE', base);
+      return upload || status >= 500 ? { error: withReference(message, requestId), reference: requestId } : { error: message };
+    };
     try {
-      if (url.pathname.startsWith('/auth/')) return await authRoute(request, url, env);
+      if (url.pathname.startsWith('/auth/')) return await signInRoute(request, url, env);
       if (!url.pathname.startsWith('/api/')) notFound();
       const { mode, subject, signInPath, employee = null, employmentDenied } = await requestIdentity(request, url, env);
+      context.identified = true;
       const support = supportContact(env);
-      if (employmentDenied) return respond({ error: employmentError, access: 'employee', support, auth: mode }, 403);
+      if (employmentDenied) {
+        await logEvent(env, 'SIGNIN_DENIED', { requestId, details: { reason: 'employee' } });
+        return respond({ error: withReference(employmentError, requestId), access: 'employee', support, auth: mode }, 403);
+      }
       if (!subject) return respond({ error: 'กรุณาลงชื่อเข้าใช้เพื่อเปิดพื้นที่ทีม', sign_in: signInPath, support, auth: mode }, 401);
       if (!env.DB) fail(503, 'ยังไม่เชื่อมต่อฐานข้อมูล');
       const slug = env.TEAM_SLUG || 'baai';
@@ -206,12 +241,15 @@ export default {
       if (!user) {
         const revoked = Boolean(await first(env.DB, `SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id
           JOIN teams t ON t.id=m.team_id WHERE u.identity_subject=? AND t.slug=?`, subject, slug));
+        await logEvent(env, 'SIGNIN_DENIED', { requestId, details: { reason: revoked ? 'revoked' : 'not_member' } });
         return respond({
-          error: revoked ? 'สิทธิ์เข้าใช้ทีม BAAI ของคุณถูกปิดแล้ว' : 'ยังไม่ได้เพิ่มคุณเข้าในทีม BAAI',
+          error: withReference(revoked ? 'สิทธิ์เข้าใช้ทีม BAAI ของคุณถูกปิดแล้ว' : 'ยังไม่ได้เพิ่มคุณเข้าในทีม BAAI', requestId),
           access: revoked ? 'revoked' : 'not_member', support,
           ...(request.method === 'GET' && url.pathname === '/api/state' ? { identity_subject: subject, can_bootstrap: await bootstrapAllowed(), demo: mode === 'demo', auth: mode } : {}),
         }, 403);
       }
+      context.user = user;
+      user.subject = subject;
       const now = new Date().toISOString();
       const file = url.pathname.match(/^\/api\/files\/([^/]+)$/);
       if (request.method === 'GET' && file) return await serveFile(env.DB, user, file[1]);
@@ -221,24 +259,35 @@ export default {
       // Only the Azure server supplies a limiter; demo mode and tests run without one.
       const wait = env.writeLimit?.(user.id);
       if (wait) {
+        await logEvent(env, 'RATE_LIMITED', { requestId, teamId: user.team_id, userId: user.id, details: { route: routeName(url.pathname) } });
         return Response.json({ error: `ส่งคำขอบ่อยเกินไป กรุณารอ ${wait} วินาทีแล้วลองอีกครั้ง` },
           { status: 429, headers: { ...securityHeaders, 'Retry-After': String(wait) } });
       }
       // Files are the one request that is not JSON; each upload carries a single file.
       if (url.pathname === '/api/files') {
         if (!uploadsOn(env)) fail(403, 'ยังไม่ได้เปิดใช้การอัปโหลดไฟล์ ใช้ลิงก์ SharePoint แทนได้');
-        return respond(await uploadFile(env.DB, user, now, request));
+        const saved = await uploadFile(env.DB, user, now, request);
+        const owner = { requestId, teamId: user.team_id, userId: user.id };
+        await logEvent(env, 'FILE_UPLOADED', { ...owner, details: { size: saved.size, mime: saved.mime } });
+        if (user.swept) await logEvent(env, 'FILE_CLEANUP_SUCCEEDED', { ...owner, jobId: requestId, details: { removed: user.swept } });
+        return respond(saved);
       }
-      return respond(await writeRoute(url.pathname, env.DB, user, now, await jsonBody(request)));
+      context.body = await jsonBody(request);
+      const result = await writeRoute(url.pathname, env.DB, user, now, context.body);
+      // One line per request, after everything committed.
+      if (user.notices?.size) {
+        await logEvent(env, 'NOTIFICATION_CREATED', { requestId, teamId: user.team_id, userId: user.id, targets: targetIds(result),
+          details: { count: user.notices.size } });
+      }
+      return respond(result);
     } catch (error) {
       if (error instanceof HttpError) {
-        return respond({ error: error.message,
+        return respond({ ...await failed(error.status, error.message, { reason: error.message }),
           ...(error.access ? { access: error.access, support: supportContact(env) } : {}) }, error.status);
       }
       const failure = databaseFailure(error);
-      if (failure) return respond({ error: failure[1] }, failure[0]);
-      console.error('Team Hub request failed', error.name);
-      return respond({ error: 'ระบบขัดข้อง กรุณาลองอีกครั้ง' }, 500);
+      if (failure) return respond(await failed(failure[0], failure[1], { error: error.code }), failure[0]);
+      console.error('Team Hub request failed', requestId, error.name);
+      return respond(await failed(500, 'ระบบขัดข้อง กรุณาลองอีกครั้ง', { error: error.code || error.name }), 500);
     }
-  },
-};
+}

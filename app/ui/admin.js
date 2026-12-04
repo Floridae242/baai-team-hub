@@ -4,7 +4,7 @@ const admViews = {
   proposals: ['ข้อเสนอ NDP', 'idea'], skills: ['ความต้องการทักษะ', 'skill-demand'], requests: ['คำขอช่วยงาน', 'discussion'],
   knowledge: ['คลังความรู้', 'document'], community: ['ชุมชน', 'discussion'], files: ['ไฟล์', 'document'], portfolios: ['พอร์ตผลงาน', 'profile'],
   schedule: ['ปฏิทินและกำหนดการ', 'reporting-period'], audit: ['ประวัติการเปลี่ยนแปลง', 'info'], system: ['สถานะระบบ', 'status-success'],
-  team: ['ตั้งค่าทีมและวิธีใช้', 'info'],
+  team: ['ตั้งค่าทีมและวิธีใช้', 'info'], logs: ['สถานะระบบและบันทึก', 'info'],
 };
 const admExportable = ['members', 'sites', 'skills'];
 const admRowActions = {
@@ -27,7 +27,7 @@ const admButton = (command, label, attrs = '', kind = 'secondary') =>
   `<button type="button" class="btn ${kind}" data-adm="${command}" ${attrs}>${esc(label)}</button>`;
 
 // Screens about people and the system are for the admin only; the server enforces the same split.
-const admAdminViews = ['members', 'audit', 'system', 'team'];
+const admAdminViews = ['members', 'audit', 'system', 'team', 'logs'];
 const admVisibleViews = () => Object.entries(admViews).filter(([view]) => isAdminRole() || !admAdminViews.includes(view));
 
 function adminPage(params) {
@@ -41,12 +41,13 @@ function adminPage(params) {
 }
 
 async function admLoad(view, params, sequence) {
-  const loaders = { home: admHome, audit: admAudit, system: admSystem, team: admTeam, denied: async () => empty('หน้านี้เปิดได้เฉพาะผู้ดูแล') };
+  const loaders = { home: admHome, logs: admLogs, audit: admAudit, system: admSystem, team: admTeam, denied: async () => empty('หน้านี้เปิดได้เฉพาะผู้ดูแล') };
   try {
     const html = await (loaders[view] ?? admList)(params, view);
     const target = sequence === admSequence && document.getElementById('admin-content');
     if (!target) return;
     target.innerHTML = html;
+    if (view === 'logs') showLogs();
     restoreFocus();
   } catch (error) {
     const target = sequence === admSequence && document.getElementById('admin-content');
@@ -136,7 +137,9 @@ async function admList(params, view) {
 
 async function admAudit(params) {
   const query = new URLSearchParams(params);
+  const inLogs = params.get('view') === 'logs';
   query.delete('view');
+  query.delete('tab');
   const data = await request('/api/admin/audit?' + query);
   const pick = (key, label, list) => `<div class="formgroup"><label for="adm-a-${key}">${label}</label><select id="adm-a-${key}" data-filter="${key}">
     <option value="">ทั้งหมด</option>${list.map(([value, text]) => `<option value="${esc(value)}"${params.get(key) === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
@@ -147,10 +150,12 @@ async function admAudit(params) {
     <div class="badges">${pill(item.module_name)}${item.as_admin ? pill('ในนามผู้ดูแล', 'blue') : ''}</div></div>
     <p>${esc(item.actor)} · ${esc(timeLabel(item.at))}</p>
     ${item.reason ? `<p>เหตุผล: ${esc(item.reason)}</p>` : ''}
-    ${item.before ? `<p class="adm-value">ก่อน: ${esc(item.before)}</p>` : ''}${item.after ? `<p class="adm-value">หลัง: ${esc(item.after)}</p>` : ''}</article>`).join('');
+    ${item.before ? `<p class="adm-value">ก่อน: ${esc(item.before)}</p>` : ''}${item.after ? `<p class="adm-value">หลัง: ${esc(item.after)}</p>` : ''}
+    ${item.href ? `<div class="row-actions"><a class="btn secondary" href="${esc(item.href)}">เปิดรายการ</a></div>` : ''}</article>`).join('');
   return `<div class="adm-filters">${pick('person', 'คน', data.people.map((row) => [row.id, row.display_name]))}
     ${pick('module', 'โมดูล', data.modules.map((row) => [row.value, row.label]))}${date('from', 'ตั้งแต่')}${date('to', 'ถึง')}
-    ${[...params.keys()].some((key) => key !== 'view') ? textLink(admLink('audit'), 'ล้างตัวกรอง') : ''}</div>` +
+    ${[...params.keys()].some((key) => !['view', 'tab'].includes(key)) ?
+      textLink(inLogs ? admLink('logs', { tab: 'history' }) : admLink('audit'), 'ล้างตัวกรอง') : ''}</div>` +
     panel('รายการล่าสุดก่อน', rows || empty('ไม่พบประวัติในช่วงที่เลือก'), '', 'info') +
     `<div class="row-actions">${data.page > 1 ? page(data.page - 1, 'หน้าก่อนหน้า') : ''}${data.has_more ? page(data.page + 1, 'หน้าถัดไป') : ''}</div>`;
 }

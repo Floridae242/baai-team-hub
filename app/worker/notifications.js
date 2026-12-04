@@ -18,6 +18,15 @@ async function notify(tx, user, now, list, target) {
     const old = wanted.get(recipient);
     if (!old || noticeRank[type] < noticeRank[old]) wanted.set(recipient, type);
   }
+  try {
+    await sendNotices(tx, user, now, wanted, target);
+  } catch (error) {
+    user.noticeFailed = true;
+    throw error;
+  }
+}
+
+async function sendNotices(tx, user, now, wanted, target) {
   for (const [recipient, type] of wanted) {
     if ((await mutedTypes(tx, user.team_id, recipient)).includes(type)) continue;
     // Followed-topic updates collapse per topic; direct notices stay per item.
@@ -28,6 +37,8 @@ async function notify(tx, user, now, list, target) {
         SET events=notifications.events+1,anchor=excluded.anchor,actor_id=excluded.actor_id,created_at=excluded.created_at`)
       .bind(crypto.randomUUID(), user.team_id, recipient, type, target.kind, target.id, target.anchor ?? null, user.id, group, now,
         user.team_id, recipient).run();
+    // A set, so a retried transaction does not count the same notice twice.
+    (user.notices ??= new Set()).add(recipient + '|' + group);
   }
 }
 

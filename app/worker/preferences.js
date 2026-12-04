@@ -131,7 +131,8 @@ async function shiftDeadlines(db, user, now, body) {
     for (const change of changes) {
       await tx.prepare('UPDATE reporting_periods SET due_at=? WHERE team_id=? AND id=?').bind(change.to, user.team_id, change.id).run();
     }
-    await auditEvent(tx, user, now, 'ctc.deadlines.shift', target.site_id, { scope, days, changes });
+    await auditEvent(tx, user, now, 'ctc.deadlines.shift', target.site_id, { scope, days, changes,
+      before: { due_at: changes.map((change) => change.from) }, after: { due_at: changes.map((change) => change.to), days } });
     await notifyDeadline(tx, user, now, target.site_id, changes[0].id);
     return { changed: changes.length };
   });

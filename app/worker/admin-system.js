@@ -2,7 +2,7 @@
 // What each capability needs, within the team this site serves.
 const adminCapabilities = {
   read: managerRoles, edit: managerRoles, archive: managerRoles,
-  members: ['admin'], export: ['admin'], audit: ['admin'], system: ['admin'], configure: ['admin'],
+  members: ['admin'], export: ['admin'], audit: ['admin'], system: ['admin'], configure: ['admin'], logs: ['admin'],
 };
 
 function requireCapability(user, capability) {
@@ -44,7 +44,14 @@ const shownWords = {
   audience: { team: 'ทั้งทีม', lead: 'เจ้าของและหัวหน้าทีม' },
 };
 const yesNo = ['active', 'can_propose', 'archived', 'pinned_at', 'hidden_at', 'waived', 'assigned'];
+// Where a record of each kind opens.
+const targetPaths = { site: '#ctc?site=', period: '#ctc?id=', proposal: '#ndp?id=', skill: '#skills?id=', knowledge: '#knowledge?id=', topic: '#community?id=' };
+const targetHref = (kind, id) => (targetPaths[kind] ? targetPaths[kind] + encodeURIComponent(id) : null);
+
+const localTime = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ?
+  new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : value);
 const shownValue = (key, item) => {
+  if (key === 'due_at') return Array.isArray(item) ? item.map(localTime).join(', ') || '-' : localTime(item) ?? '-';
   if (yesNo.includes(key)) return item ? 'ใช่' : 'ไม่';
   if (Array.isArray(item)) return item.join(', ') || '-';
   return shownWords[key]?.[item] ?? item ?? '-';
@@ -62,8 +69,11 @@ function auditView(row) {
   const [module, label] = auditActions[row.action] ?? ['settings', row.action];
   const restricted = row.action === 'skills.assessment';
   const plain = !details.before && !details.after;
+  const id = encodeURIComponent(row.target_id);
+  const href = module === 'trash' ? '#trash?scope=team' : row.action === 'team.setting' ? '#admin?view=team' :
+    row.target_kind === 'member' ? '#profile?member=' + id : targetHref(row.target_kind, row.target_id);
   return {
-    id: row.id, at: row.created_at, actor: row.actor_name, module, module_name: auditModules[module], action: label,
+    href, id: row.id, at: row.created_at, actor: row.actor_name, module, module_name: auditModules[module], action: label,
     target: details.title ?? row.target_name ?? row.target_id, as_admin: details.as_admin === true || row.action.endsWith('admin_edit'),
     reason: details.reason ?? null,
     before: restricted ? 'ไม่แสดง (ผลประเมินเป็นข้อมูลจำกัด)' : typeof details.before === 'string' ? 'ค่าก่อนหน้า' : shownValues(details.before),
@@ -73,7 +83,16 @@ function auditView(row) {
 
 // Names come from items the whole team can see. Drafts and requests keep their identifiers.
 const auditQuery = `SELECT e.id,e.action,e.target_id,e.details,e.created_at,u.display_name AS actor_name,
-    COALESCE(m.display_name,s.site_code || ' · ' || s.name,n.title,d.title,k.title) AS target_name
+    COALESCE(m.display_name,s.site_code || ' · ' || s.name,n.title,d.title,k.title) AS target_name,
+    CASE
+      WHEN m.id IS NOT NULL THEN 'member'
+      WHEN EXISTS (SELECT 1 FROM sites v WHERE v.team_id=e.team_id AND v.id=e.target_id) THEN 'site'
+      WHEN EXISTS (SELECT 1 FROM reporting_periods v WHERE v.team_id=e.team_id AND v.id=e.target_id) THEN 'period'
+      WHEN EXISTS (SELECT 1 FROM ndp_proposals v WHERE v.team_id=e.team_id AND v.id=e.target_id) THEN 'proposal'
+      WHEN EXISTS (SELECT 1 FROM skill_demands v WHERE v.team_id=e.team_id AND v.id=e.target_id) THEN 'skill'
+      WHEN EXISTS (SELECT 1 FROM knowledge_posts v WHERE v.team_id=e.team_id AND v.id=e.target_id AND v.status='published') THEN 'knowledge'
+      WHEN EXISTS (SELECT 1 FROM community_topics v WHERE v.team_id=e.team_id AND v.id=e.target_id) THEN 'topic'
+    END AS target_kind
   FROM audit_events e JOIN users u ON u.id=e.actor_id
   LEFT JOIN (SELECT x.team_id,y.id,y.display_name FROM memberships x JOIN users y ON y.id=x.user_id) m ON m.team_id=e.team_id AND m.id=e.target_id
   LEFT JOIN sites_all s ON s.team_id=e.team_id AND s.id=e.target_id
@@ -171,6 +190,14 @@ async function adminRead(path, db, user, now, params, env) {
   if (path === '/api/admin/search') return adminSearch(db, user, now, params);
   if (path === '/api/admin/audit') return adminAudit(db, user, params);
   if (path === '/api/admin/status') return systemStatus(db, now, env);
+  if (path.startsWith('/api/admin/logs')) {
+    requireCapability(user, 'logs');
+    await requireActor(db, user, 'admin');
+    if (path === '/api/admin/logs') return listEvents(db, user, params, env);
+    if (path === '/api/admin/logs/summary') return eventSummary(db, user, env);
+    if (path === '/api/admin/logs/event') return readEvent(db, user, params, env);
+    if (path === '/api/admin/logs/notes') return listNotes(db, user);
+  }
   notFound();
 }
 
@@ -178,5 +205,9 @@ async function adminWrite(path, db, user, now, body) {
   requireCapability(user, 'read');
   if (path === '/api/admin/action') return runAdminAction(db, user, now, body);
   if (path === '/api/admin/export') return adminExport(db, user, now, body);
+  if (path === '/api/admin/note') {
+    requireCapability(user, 'logs');
+    return saveNote(db, user, now, body);
+  }
   notFound();
 }

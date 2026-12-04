@@ -50,7 +50,7 @@ async function request(url, body) {
     throw Object.assign(new Error('กรุณาลงชื่อเข้าใช้และเปิดจากลิงก์ภายในทีม'), { status: 401 });
   }
   const result = await response.json();
-  if (response.status >= 500) lastFailure = { id: response.headers.get('x-request-id'), at: Date.now(), status: response.status };
+  if (response.status >= 500 || result.reference) lastFailure = { id: response.headers.get('x-request-id'), at: Date.now(), status: response.status };
   if (!response.ok) {
     throw Object.assign(new Error(result.error || 'โหลดข้อมูลไม่สำเร็จ'), {
       status: response.status, identitySubject: result.identity_subject, canBootstrap: result.can_bootstrap,
@@ -632,6 +632,7 @@ modal.addEventListener('submit', async (event) => {
   const form = event.target;
   const { kind, endpoint } = form.dataset;
   if (kind.startsWith('admin-')) return void admSubmit(form);
+  if (kind === 'note') return void submitNote(form);
   let body = Object.fromEntries(new FormData(form));
   for (const checkbox of form.querySelectorAll('input[type="checkbox"]')) body[checkbox.name] = checkbox.checked;
   if (kind === 'assessment') body.level = Number(body.level);

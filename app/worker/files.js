@@ -69,8 +69,9 @@ async function uploadFile(db, user, now, request) {
   const existing = () => first(db, 'SELECT id,name,mime,size FROM files WHERE team_id=? AND owner_id=? AND upload_key=?',
     user.team_id, user.id, key);
   await requireActor(db, user);
-  await db.prepare(`DELETE FROM files WHERE team_id=? AND owner_id=? AND created_at<? AND ${unreferenced}`)
+  const swept = await db.prepare(`DELETE FROM files WHERE team_id=? AND owner_id=? AND created_at<? AND ${unreferenced}`)
     .bind(user.team_id, user.id, new Date(Date.parse(now) - sweepAfter).toISOString()).run();
+  user.swept = swept.meta.changes;
   const saved = await existing();
   if (saved) return saved;
   await db.prepare(`INSERT INTO files(id,team_id,owner_id,upload_key,name,mime,size,content,created_at)

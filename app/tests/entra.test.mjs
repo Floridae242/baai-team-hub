@@ -88,7 +88,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
     new URLSearchParams({ code: 'fixture-code', state: codeState }), { headers: { Cookie: flow.flow } });
 
   const mismatched = await begin();
-  assert.equal((await complete(mismatched, 'wrong-state')).headers.get('location'), '/login?signin=failed');
+  assert.match((await complete(mismatched, 'wrong-state')).headers.get('location'), /^\/login\?signin=failed&ref=[0-9a-f-]{36}$/);
   assert.equal(tokenRequests, 0);
 
   for (const [scenario, claims] of [
@@ -102,7 +102,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
       const flow = await begin();
       await token(flow, claims);
       const callback = await complete(flow);
-      assert.equal(callback.headers.get('location'), '/login?signin=failed');
+      assert.match(callback.headers.get('location'), /^\/login\?signin=failed&ref=[0-9a-f-]{36}$/);
       assert.equal(cookie(callback, '__Host-baai-session'), undefined);
     });
   }
@@ -132,7 +132,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
     const deniedFlow = await begin();
     await token(deniedFlow, { email });
     const deniedCallback = await complete(deniedFlow);
-    assert.equal(deniedCallback.headers.get('location'), '/login?signin=employee');
+    assert.match(deniedCallback.headers.get('location'), /^\/login\?signin=employee&ref=[0-9a-f-]{36}$/);
     assert.equal(cookie(deniedCallback, '__Host-baai-session'), '__Host-baai-session=');
   }
   for (const url of ['https://example.test', '//example.test/steal', '/auth/logout', '/#settings', '/#community?value=\u0000']) {
@@ -146,7 +146,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
   assert.equal((await complete(aarFlow)).headers.get('location'), aarDestination);
   const rejectedFlow = await begin('/#skills?view=mine');
   await token(rejectedFlow, { nonce: 'another-flow' });
-  assert.equal((await complete(rejectedFlow)).headers.get('location'),
+  assert.equal((await complete(rejectedFlow)).headers.get('location').replace(/&ref=[0-9a-f-]{36}$/, ''),
     '/login?' + new URLSearchParams({ signin: 'failed', next: '/#skills?view=mine' }));
 
   const encrypted = session.split('.');
@@ -161,7 +161,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
   const notMember = await denied.json();
   assert.match(notMember.identity_subject, /^entra:/);
   assert.equal(notMember.access, 'not_member');
-  assert.equal(notMember.error, 'ยังไม่ได้เพิ่มคุณเข้าในทีม BAAI');
+  assert.match(notMember.error, /^ยังไม่ได้เพิ่มคุณเข้าในทีม BAAI \(รหัสอ้างอิง [0-9a-f-]{36}\)$/);
   await db.prepare("UPDATE memberships SET active=0 WHERE user_id='demo-member'").bind().run();
   const withdrawn = await (await app('/api/state', { headers: { Cookie: session } })).json();
   assert.equal(withdrawn.access, 'revoked');
@@ -175,7 +175,7 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
     const resigned = await app('/api/state', { headers: { Cookie: session } });
     assert.equal(resigned.status, 403);
     const refusal = await resigned.json();
-    assert.equal(refusal.error, 'ไม่พบข้อมูลพนักงาน กรุณาติดต่อ HR');
+    assert.match(refusal.error, /^ไม่พบข้อมูลพนักงาน กรุณาติดต่อ HR \(รหัสอ้างอิง [0-9a-f-]{36}\)$/);
     assert.equal(refusal.access, 'employee');
     assert.equal(hubRequests, 2);
     employeeActive = true;

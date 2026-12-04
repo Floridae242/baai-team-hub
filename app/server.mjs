@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { createPostgres } from './db/adapter.mjs';
 import { databaseOptions } from './db/config.mjs';
+import { cleanupEvents, recordJob } from './db/jobs.mjs';
 import worker from './dist/server/index.js';
 
 // Only these reach the application. `sites` and demo modes trust the caller, and Google sign-in skips the
@@ -13,6 +14,7 @@ const applicationSettings = [
   'BAAI_AUTH_MODE', 'BAAI_PUBLIC_ORIGIN', 'BAAI_SESSION_SECRET', 'BAAI_BOOTSTRAP_ADMIN_SUBJECT', 'TEAM_SLUG',
   'ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET',
   'ZG_HUB_API_KEY', 'ZG_HUB_CM_ENABLED', 'BAAI_SUPPORT_CONTACT', 'BAAI_ENVIRONMENT',
+  'BAAI_LOG_VIEWER_SUBJECTS', 'BAAI_LOG_DESTINATION', 'BAAI_LOG_RETENTION_DAYS',
 ];
 
 function publicOrigin(value) {
@@ -95,16 +97,25 @@ export function createServer(env, { database, application = worker } = {}) {
   const writeLimit = createWriteLimiter(writesPerMinute);
   const DB = database ?? createPostgres({ connectionString, ssl });
   const server = http.createServer((req, res) => {
-    res.setHeader('x-request-id', randomUUID());
-    forward(req, res, origin, { ...workerEnv, DB, writeLimit }, application).catch((error) => {
+    const requestId = randomUUID();
+    res.setHeader('x-request-id', requestId);
+    forward(req, res, origin, { ...workerEnv, DB, writeLimit, requestId, logOutput: (line) => console.log(line) }, application).catch((error) => {
       logFailure(res.getHeader('x-request-id'), req, 500, error.name);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'ระบบขัดข้อง กรุณาลองอีกครั้ง' }));
     });
   });
+  server.database = DB;
   // A database passed in belongs to the caller.
   if (!database) server.on('close', () => DB.close().catch(() => {}));
   return server;
+}
+
+// The start of this instance, and log cleanup once a day. Neither may stop the server.
+function startupJobs(env, db) {
+  const cleanup = () => cleanupEvents(db, env, worker.version).catch((error) => console.error('Log cleanup failed', error.code || error.name));
+  recordJob(db, env, { code: 'APP_STARTED', module: 'app', outcome: 'success', version: worker.version }).then(cleanup);
+  setInterval(cleanup, 24 * 60 * 60 * 1000).unref();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -119,6 +130,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       });
     }
     server.listen(port, '0.0.0.0', () => console.log(`BAAI Team Hub (${mode}) on port ${port} for ${origin}`));
+    startupJobs(process.env, server.database);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

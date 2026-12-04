@@ -110,7 +110,7 @@ test('a connection lost in the middle of a write is an error, not a crash', asyn
 test('two migration runs at the same time both succeed and apply each file once', async (t) => {
   const db = await testDB(t, { seed: false, migrated: false });
   const applied = await Promise.all([migrate(db), migrate(db)]);
-  assert.deepEqual(applied.flat(), ['001_schema.sql', '002_preferences_files_portfolio.sql', '003_help_and_scores.sql', '004_collaboration.sql', '005_admin_center.sql', '006_trash.sql']);
+  assert.deepEqual(applied.flat(), ['001_schema.sql', '002_preferences_files_portfolio.sql', '003_help_and_scores.sql', '004_collaboration.sql', '005_admin_center.sql', '006_trash.sql', '007_logs.sql']);
 });
 
 // Both transactions insert before either commits, so the overlap trigger cannot see the other row.
