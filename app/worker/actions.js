@@ -10,6 +10,9 @@ async function saveUpdate(db, user, now, id, body) {
   const period = await readItem(db, user, now, 'periods', id);
   if (!period.can_edit) forbidden();
   if (period.waived && !period.update_id) fail(409, 'รอบนี้ได้รับการยกเว้น');
+  if (await first(db, 'SELECT 1 FROM site_updates_all WHERE team_id=? AND period_id=? AND deleted_at IS NOT NULL', team, id)) {
+    fail(409, 'รายงานของรอบนี้อยู่ในถังขยะ ให้ผู้ดูแลหรือหัวหน้าทีมกู้คืนก่อนเขียนใหม่');
+  }
   const status = choice(body.work_status, ['ontrack', 'risk', 'blocked'], 'สถานะงาน');
   const summary = textField(body.summary, 'ความคืบหน้า');
   const impact = textField(body.impact, 'ปัญหาหรือผลกระทบ', 2000, false);

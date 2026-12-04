@@ -313,7 +313,8 @@ test('an archived site still opens with its history, and health notices a missin
   assert.ok((await ok('state', 'demo-member')).sites.some((site) => site.id === 'atlas' && !site.active));
   assert.equal((await req('periods/atlas-before', 'demo-member')).status, 200);
   assert.equal((await req('health', 'demo-member')).status, 200);
-  await db.exec('ALTER TABLE community_topics DROP COLUMN hidden_at');
+  // Without 006 there is no _all table.
+  await db.exec('ALTER TABLE sites_all RENAME TO sites_elsewhere');
   assert.equal((await req('health', 'demo-member')).status, 503);
 });
 

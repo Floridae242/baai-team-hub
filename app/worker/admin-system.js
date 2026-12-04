@@ -25,8 +25,9 @@ const auditActions = {
   'community.status': ['community', 'เปิดหรือปิดรับคำตอบ'], 'community.pin': ['community', 'ปักหมุด'], 'community.hide': ['community', 'ซ่อนหรือแสดงหัวข้อ'],
   'community.reply.hide': ['community', 'ซ่อนหรือแสดงคำตอบ'], 'portfolio.restrict': ['portfolio', 'จำกัดผู้ชมพอร์ต'],
   'team.setting': ['settings', 'ตั้งค่าทีม'], 'export.csv': ['export', 'ส่งออก CSV'],
+  'trash.delete': ['trash', 'ย้ายลงถังขยะ'], 'trash.restore': ['trash', 'กู้คืนจากถังขยะ'],
 };
-const auditModules = { members: 'สมาชิกและสิทธิ์', ctc: 'CTC', ndp: 'NDP', skills: 'ทักษะ', knowledge: 'คลังความรู้', community: 'ชุมชน', portfolio: 'พอร์ต', settings: 'ตั้งค่า', export: 'ส่งออก' };
+const auditModules = { members: 'สมาชิกและสิทธิ์', ctc: 'CTC', ndp: 'NDP', skills: 'ทักษะ', knowledge: 'คลังความรู้', community: 'ชุมชน', portfolio: 'พอร์ต', settings: 'ตั้งค่า', export: 'ส่งออก', trash: 'ถังขยะ' };
 const auditPageSize = 50;
 
 // Only these details are ever shown. Self-assessment levels and anything unknown stay hidden.
@@ -34,7 +35,7 @@ const shownDetails = {
   role: 'บทบาท', active: 'ใช้งาน', can_propose: 'สิทธิ์ส่งข้อเสนอ', owners: 'ผู้รับผิดชอบ', owner: 'ผู้รับผิดชอบ', work: 'งานที่ถือ', transferred: 'งานที่ย้าย', to: 'ย้ายไป', from: 'จาก',
   status: 'สถานะ', archived: 'เก็บถาวร', audience: 'ผู้ชม', customer_name: 'ลูกค้า', customer_code: 'รหัสลูกค้า', tags: 'แท็ก', source: 'ที่มา', pinned_at: 'ปักหมุด', hidden_at: 'ซ่อน',
   starts_on: 'เริ่ม', ends_on: 'สิ้นสุด', due_at: 'กำหนดส่ง', waived: 'ยกเว้น', priority: 'ความต้องการ', scope: 'ขอบเขต', days: 'จำนวนวัน', site_code: 'รหัสไซต์', name: 'ชื่อ',
-  cadence: 'ความถี่', assigned: 'มอบหมาย', count: 'จำนวนรายการ', section: 'รายการ', columns: 'คอลัมน์', filter: 'ตัวกรอง',
+  cadence: 'ความถี่', assigned: 'มอบหมาย', count: 'จำนวนรายการ', section: 'รายการ', type: 'ประเภท', effects: 'ผลที่เกิด', columns: 'คอลัมน์', filter: 'ตัวกรอง',
 };
 const shownWords = {
   role: { member: 'สมาชิก', lead: 'หัวหน้าทีม', admin: 'ผู้ดูแล' },
@@ -75,10 +76,10 @@ const auditQuery = `SELECT e.id,e.action,e.target_id,e.details,e.created_at,u.di
     COALESCE(m.display_name,s.site_code || ' · ' || s.name,n.title,d.title,k.title) AS target_name
   FROM audit_events e JOIN users u ON u.id=e.actor_id
   LEFT JOIN (SELECT x.team_id,y.id,y.display_name FROM memberships x JOIN users y ON y.id=x.user_id) m ON m.team_id=e.team_id AND m.id=e.target_id
-  LEFT JOIN sites s ON s.team_id=e.team_id AND s.id=e.target_id
-  LEFT JOIN ndp_proposals n ON n.team_id=e.team_id AND n.id=e.target_id
-  LEFT JOIN skill_demands d ON d.team_id=e.team_id AND d.id=e.target_id
-  LEFT JOIN knowledge_posts k ON k.team_id=e.team_id AND k.id=e.target_id AND k.status<>'draft'
+  LEFT JOIN sites_all s ON s.team_id=e.team_id AND s.id=e.target_id
+  LEFT JOIN ndp_proposals_all n ON n.team_id=e.team_id AND n.id=e.target_id
+  LEFT JOIN skill_demands_all d ON d.team_id=e.team_id AND d.id=e.target_id
+  LEFT JOIN knowledge_posts_all k ON k.team_id=e.team_id AND k.id=e.target_id AND k.status<>'draft'
   WHERE e.team_id=?`;
 
 async function adminAudit(db, user, params) {

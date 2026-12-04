@@ -98,17 +98,22 @@ async function editKnowledgeComment(db, user, now, id, body) {
   return { id };
 }
 
-async function deleteKnowledgeComment(db, user, now, id) {
+async function deleteKnowledgeComment(db, user, now, id, body) {
   const comment = await findKnowledgeComment(db, user, id);
-  const moderating = comment.author_id !== user.id;
-  if (moderating && !isManager(user)) forbidden();
-  const role = moderating ? 'manager' : undefined;
+  // Removing someone else's comment goes the same way as every other delete: with a reason, into the history.
+  if (comment.author_id !== user.id) {
+    if (!isManager(user)) forbidden();
+    const target = { type: 'knowledge_comment', id };
+    const plan = await deleteItem(db, user, now, { ...target, preview: true });
+    return deleteItem(db, user, now, { ...target, reason: body.reason, expected: plan.expected });
+  }
+  const role = undefined;
   // The audit row goes first, while the comment still exists.
   const [, deleted] = await db.batch([
     commentAudit(db, user, 'knowledge.comment.delete', id, now, ` AND ${actorAllowed(role)}`,
       ...actorBindings(user, role)),
-    db.prepare(`DELETE FROM knowledge_comments WHERE team_id=? AND id=? AND ${actorAllowed(role)}`)
-      .bind(user.team_id, id, ...actorBindings(user, role)),
+    db.prepare(`UPDATE knowledge_comments SET deleted_at=?,deleted_by=?,deleted_role=? WHERE team_id=? AND id=? AND ${actorAllowed(role)}`)
+      .bind(now, user.id, user.role, user.team_id, id, ...actorBindings(user, role)),
   ]);
   if (!deleted.meta.changes) {
     await requireActor(db, user, role);

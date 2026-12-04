@@ -68,7 +68,11 @@ async function listNotifications(db, user) {
 }
 
 const unreadCount = async (db, user) => Number((await first(db,
-  'SELECT count(*) AS total FROM notifications WHERE team_id=? AND user_id=? AND read_at IS NULL', user.team_id, user.id)).total);
+  `SELECT count(*) AS total FROM notifications n WHERE n.team_id=? AND n.user_id=? AND n.read_at IS NULL
+    AND CASE n.topic_kind WHEN 'site' THEN EXISTS (SELECT 1 FROM sites t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
+      WHEN 'ndp' THEN EXISTS (SELECT 1 FROM ndp_proposals t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
+      WHEN 'skill' THEN EXISTS (SELECT 1 FROM skill_demands t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
+      ELSE TRUE END`, user.team_id, user.id)).total);
 
 async function writeNotifications(db, user, now, operation, body) {
   await requireActor(db, user);

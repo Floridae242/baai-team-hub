@@ -159,7 +159,7 @@ for (const width of [320, 390]) {
 test('P1 the desktop menu still lists every page without a button', async (t) => {
   const { page } = await open(t, 1440, 900);
   const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
-  assert.equal(await nav.getByRole('link').count(), 14);
+  assert.equal(await nav.getByRole('link').count(), 15);
   assert.equal(await nav.getByRole('button').count(), 0);
 });
 

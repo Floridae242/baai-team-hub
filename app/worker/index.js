@@ -23,6 +23,8 @@ async function readRoute(url, db, user, now, demo, auth, employee, env) {
   }
   if (url.pathname === '/api/me/cm-stats') return myCoachStats(env, employee);
   if (url.pathname === '/api/knowledge') return listKnowledge(db, user, url.searchParams);
+  if (url.pathname === '/api/trash') return listTrash(db, user, now, url.searchParams);
+  if (url.pathname === '/api/trash/item') return trashState(db, user, now, url.searchParams);
   if (url.pathname === '/api/knowledge/metrics') return knowledgeMetrics(db, user);
   if (url.pathname === '/api/knowledge/contributions') return knowledgeContributions(db, user, url.searchParams);
   if (url.pathname === '/api/knowledge/topics') return knowledgeTopics(db, user);
@@ -65,9 +67,14 @@ async function writeRoute(path, db, user, now, body) {
   }
   const [, , kind, id, operation, trailing] = path.split('/');
   if (trailing !== undefined || id === '' || operation === '') notFound();
+  if (kind === 'trash' && operation === undefined) {
+    if (id === 'delete') return deleteItem(db, user, now, body);
+    if (id === 'restore') return restoreItem(db, user, now, body);
+    notFound();
+  }
   if (kind === 'knowledge-comments' && id) {
     if (operation === undefined) return editKnowledgeComment(db, user, now, id, body);
-    if (operation === 'delete') return deleteKnowledgeComment(db, user, now, id);
+    if (operation === 'delete') return deleteKnowledgeComment(db, user, now, id, body);
     notFound();
   }
   if (kind === 'knowledge') {
@@ -103,7 +110,7 @@ async function writeRoute(path, db, user, now, body) {
   }
   if (kind === 'portfolio-cards') {
     if (operation === undefined) return saveCard(db, user, now, id, body);
-    if (id && operation === 'delete') return deleteCard(db, user, id);
+    if (id && operation === 'delete') return deleteCard(db, user, now, id);
     notFound();
   }
   if (kind === 'community') {
@@ -130,9 +137,10 @@ async function writeRoute(path, db, user, now, body) {
 // PostgreSQL reports a code and a constraint name; anything else stays a 500.
 function databaseFailure({ code, constraint }) {
   if (constraint === 'reporting_period_overlap' || constraint === 'reporting_periods_start_unique') {
-    return [409, 'รอบรายงานทับกับรอบที่มีอยู่ของไซต์นี้'];
+    return [409, constraint === 'reporting_periods_start_unique' ?
+      'ไซต์นี้มีรอบที่เริ่มวันเดียวกันแล้ว (รวมที่อยู่ในถังขยะ) กู้คืนรอบนั้นหรือเลือกวันอื่น' : 'รอบรายงานทับกับรอบที่มีอยู่ของไซต์นี้'];
   }
-  if (constraint === 'sites_code_unique') return [409, 'รหัสไซต์นี้มีอยู่ในทีมแล้ว'];
+  if (constraint === 'sites_code_unique') return [409, 'รหัสไซต์นี้มีอยู่ในทีมแล้ว (รวมที่อยู่ในถังขยะ) กู้คืนหรือใช้รหัสอื่น'];
   if (code === '40001' || code === '40P01') return [409, conflictMessage];
   if (code === '22021') return [400, unsupportedText];
   return null;
@@ -155,6 +163,7 @@ export default {
           await all(env.DB, 'SELECT id FROM notifications LIMIT 1');
           await all(env.DB, 'SELECT reply_id FROM community_solution_events LIMIT 1');
           await all(env.DB, 'SELECT hidden_at FROM community_topics LIMIT 1');
+          await all(env.DB, 'SELECT deleted_at FROM sites_all LIMIT 1');
           return respond({ ok: true });
         } catch {
           return respond({ ok: false }, 503);

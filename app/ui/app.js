@@ -172,7 +172,7 @@ function render(focus = false) {
   if (page !== 'learning' || !params.get('edit')) portfolioDraft = null;
   const view = isSettings ? settings() : isKnowledge ? knowledgeView(page, params) :
     { overview, community, calendar, ctc, ndp, skills, learning, help, leaderboard, notifications: notificationsPage, members: membersPage,
-      profile: profilePage, guide: guidePage, report: reportPage, admin: adminPage }[page](params);
+      profile: profilePage, guide: guidePage, report: reportPage, admin: adminPage, trash: trashPage }[page](params);
   const navLink = ([id, symbol, title]) =>
     `<a href="${esc(pageHref(id))}"${id === page && !isSettings ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`;
   const inMore = !isSettings && pages.slice(primaryPages).some(([id]) => id === page);
@@ -311,7 +311,9 @@ async function loadExtra(url, element, content, sequence, errorHeading = '') {
       const wayOut = error.status === 403 ? (element === 'knowledge-content' ?
         textLink(link('knowledge'), 'กลับไปคลังความรู้') : textLink(link('overview'), 'กลับภาพรวม')) :
         expiredSessionLink(error) || action('render', 'ลองอีกครั้ง');
-      target.innerHTML = `${errorHeading}<p role="alert">${esc(error.message)}</p>${wayOut}`;
+      const missing = error.status === 404 && { 'knowledge-content': 'knowledge', 'community-content': 'topic' }[element];
+      const id = route().params.get('id');
+      target.innerHTML = `${errorHeading}<p role="alert">${esc(error.message)}</p>${wayOut}${missing && id ? trashSlot(missing, id, '') : ''}`;
       return target;
     }
   }
@@ -467,6 +469,8 @@ document.addEventListener('click', (event) => {
   else if (name === 'post-like') void toggleReaction(button, 'like');
   else if (name === 'post-bookmark') void toggleReaction(button, 'bookmark');
   else if (name === 'post-share') void sharePost(button);
+  else if (name === 'trash') void trashDialog(id);
+  else if (name === 'trash-restore') void restoreFromTrash(button);
   else if (['knowledge-edit', 'knowledge-archive', 'knowledge-merge'].includes(name)) {
     const sequence = routeRender;
     const openForm = { 'knowledge-edit': knowledgeEditor, 'knowledge-archive': knowledgeArchive, 'knowledge-merge': knowledgeMerge }[name];
@@ -577,6 +581,17 @@ app.addEventListener('submit', (event) => {
   if (target.dataset.commentForm) {
     event.preventDefault();
     void submitComment(target);
+    return;
+  }
+  if (target.dataset.trashFilter) {
+    event.preventDefault();
+    const params = new URLSearchParams(target.dataset.trashFilter === 'team' ? { scope: 'team' } : {});
+    for (const [key, value] of new FormData(target)) {
+      if (value.trim()) params.set(key, value.trim());
+    }
+    const destination = link('trash', params);
+    if (location.hash === destination) render(true);
+    else location.hash = destination;
     return;
   }
   const knowledgePage = target.dataset.knowledgeSearch;
@@ -697,6 +712,9 @@ modal.addEventListener('submit', async (event) => {
       message = 'จัดเก็บโพสต์แล้ว';
     } else if (kind === 'comment-delete') {
       message = 'ลบความคิดเห็นแล้ว';
+    } else if (kind === 'trash') {
+      afterTrash(body.id);
+      message = 'ย้ายไปถังขยะแล้ว กู้คืนได้จากหน้าถังขยะ';
     } else if (kind === 'knowledge-merge') {
       const { params } = route();
       if (params.get('tag') === body.from) {

@@ -21,7 +21,8 @@ function portfolioCard(card, featured, owner) {
     <h3>${esc(card.title)}</h3>
     <dl class="metadata">${description('บทบาทของฉัน', card.role_text)}${description('สิ่งที่ทีมเอาไปใช้ต่อได้', card.outcome)}</dl>
     ${evidence}<p class="sub">เพิ่มโดยเจ้าของพอร์ต</p>
-    ${owner ? action('portfolio-card', 'แก้ไขผลงาน', card.id) : ''}</div></article>`;
+    ${owner ? action('portfolio-card', 'แก้ไขผลงาน', card.id) : ''}
+    ${portfolioData.owner.id !== state.user.id ? managerTrash('card', card.id, 'ลบการ์ดนี้') : ''}</div></article>`;
 }
 
 function portfolioTimeline(data, cards) {
@@ -247,13 +248,13 @@ function portfolioCardForm(id) {
 }
 
 async function deletePortfolioCard(id) {
-  if (!window.confirm('ลบการ์ดผลงานนี้หรือไม่? การแนบไฟล์ของการ์ดจะถูกยกเลิก บันทึกการเรียนรู้และโพสต์ใน Hub ยังอยู่')) return;
+  if (!window.confirm('ย้ายการ์ดผลงานนี้ไปถังขยะ? กู้คืนพร้อมไฟล์แนบได้จากหน้าถังขยะ บันทึกการเรียนรู้และโพสต์ใน Hub ยังอยู่')) return;
   try {
     await request(`/api/portfolio-cards/${encodeURIComponent(id)}/delete`, {});
     draftChanged = false;
     modal.close();
     render(true);
-    showNotice('ลบการ์ดแล้ว');
+    showNotice('ย้ายการ์ดไปถังขยะแล้ว');
   } catch (error) {
     showNotice(error.message, true);
   }

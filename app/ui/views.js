@@ -111,7 +111,8 @@ function ctc(params) {
     canAddSite ? action('site', 'เพิ่มไซต์', '', 'primary') : '', 'ctc', 'ctc') +
     (canAddSite ? '' : '<p class="work-permission sub">หากต้องการเพิ่มไซต์ใหม่ ให้ติดต่อผู้ดูแลทีม</p>') +
     (detail ? panel('รายละเอียดรอบรายงาน', periodDetail(detail), textLink(link('ctc', listing), 'กลับรายการ', true), 'document') :
-      chosen ? panel('รายละเอียดรอบรายงาน', empty('ไม่พบรอบรายงานนี้')) : '') +
+      chosen ? panel('รายละเอียดรอบรายงาน', trashSlot('period', chosen, empty('ไม่พบรอบรายงานนี้'))) : '') +
+    (siteId && !selected ? trashSlot('site', siteId, empty('ไม่พบไซต์นี้')) : '') +
     `<div class="page-tools">
       ${filterLinks('ctc', listing, [['','ทุกรอบ'],['mine','รอบที่ฉันต้องส่ง'],['waiting','ทีมยังไม่ส่ง'],['submitted','ส่งแล้ว']], 'กรองสถานะรายงาน')}
       <div class="tool-fields round-fields">
@@ -125,6 +126,7 @@ function ctc(params) {
     (selected ? `<div class="site-context"><div class="iconbox">${icon('site')}</div><div>
       <h2>${esc(selected.name)}</h2><p>${esc(selected.site_code)} · ลูกค้า ${esc(selected.customer_name)}
       ${selected.customer_code ? ' · ' + esc(selected.customer_code) : ''} · ${labels.cadence[selected.cadence]}</p>
+      <div class="row-actions">${managerTrash('site', selected.id, 'ลบไซต์')}</div>
     </div></div>` + (chosen ? '' : topicSpace('site', selected.id)) : '') +
     panel('รอบรายงานและประวัติ', (view ? '' : roundSummary(validMonth(params.get('due')) || today().slice(0, 7), siteId)) +
       roundList(periods, periodRow, !state.sites.length ? `ยังไม่มีอัปเดตไซต์ ${canAddSite ? 'เริ่มจากกด “เพิ่มไซต์”' : 'ผู้ดูแลทีมจะเป็นคนเพิ่มไซต์'}` :
@@ -149,7 +151,8 @@ function periodDetail(item) {
     ${periodContext(item)}${report}
     ${item.can_edit && (!item.waived || item.update_id) ? action('update', item.update_id ? 'แก้ไขรายงาน' : 'เขียนอัปเดต', item.id, 'primary') : ''}
     <div class="row-actions">${findHelpButton('ctc', item.id)}</div>${sourceRequests('ctc', item.id)}
-    <div class="row-actions">${textLink(link('ctc', { site: item.site_id }), 'เปิดพื้นที่ทำงานของไซต์')}</div>
+    <div class="row-actions">${textLink(link('ctc', { site: item.site_id }), 'เปิดพื้นที่ทำงานของไซต์')}
+      ${item.update_id ? managerTrash('update', item.update_id, 'ลบรายงาน') : ''}${managerTrash('period', item.id, 'ลบรอบนี้')}</div>
     <div data-evidence="ctc:${esc(item.id)}"></div>
   </div>`;
 }
@@ -176,10 +179,10 @@ function ndp(params) {
     ${description('วิธีนำมาใช้กับทีม', item.team_use)}${description('สิ่งที่จะทดลอง', item.next_action)}
     ${item.owner_name ? description('ผู้รับผิดชอบ', item.owner_name) : ''}${description('กลุ่มลูกค้าเป้าหมาย', item.target_customers)}${description('ไอเดียต่อยอดขาย', item.sales_note)}</dl>
     <div class="row-actions">${item.reference_url ? `<a class="btn secondary" target="_blank" rel="noopener noreferrer" href="${esc(item.reference_url)}">${icon('external-link')}เปิดลิงก์อ้างอิง</a>` : ''}
-    ${!item.archived_at && (isManager() || canWriteProposals(state.user)) ? action('proposal', 'แก้ไขข้อเสนอ', item.id) : ''}</div>
+    ${!item.archived_at && (isManager() || canWriteProposals(state.user)) ? action('proposal', 'แก้ไขข้อเสนอ', item.id) : ''}${managerTrash('proposal', item.id, 'ลบข้อเสนอ')}</div>
     <div class="row-actions">${findHelpButton('ndp', item.id)}</div>${sourceRequests('ndp', item.id)}
     <div data-evidence="ndp:${esc(item.id)}"></div>
-  </div>`, textLink(link('ndp', listing), 'กลับรายการ', true)) + topicSpace('ndp', item.id) : id ? panel('รายละเอียดข้อเสนอ', empty('ไม่พบข้อเสนอนี้')) : '';
+  </div>`, textLink(link('ndp', listing), 'กลับรายการ', true)) + topicSpace('ndp', item.id) : id ? panel('รายละเอียดข้อเสนอ', trashSlot('proposal', id, empty('ไม่พบข้อเสนอนี้'))) : '';
   const proposalAction = canWriteProposals(state.user) ? action('proposal', 'เพิ่มข้อเสนอ', '', 'primary') :
     state.user.role === 'admin' ? buttonLink(link('overview', { settings: 1 }), 'จัดการสิทธิ์ส่งข้อเสนอ NDP') : '';
   return heading('ข้อเสนอ NDP', 'ค้นคว้า ทดลองทักษะหรือเทคโนโลยีใหม่ แล้วแชร์ผลที่ทีมใช้หรือต่อยอดกับลูกค้าได้',
@@ -226,7 +229,7 @@ function skills(params) {
   return heading('ทักษะที่ทีมต้องการ', 'ดูทักษะที่ไซต์ต้องใช้และประเมินระดับปัจจุบันของคุณ',
     action('demand', 'เสนอทักษะที่ทีมต้องการ', '', 'primary'), 'skills') +
     (item ? panel(item.title, skillDetail(item), textLink(link('skills', listing), 'กลับรายการ', true)) + topicSpace('skill', item.id) :
-      id ? panel('รายละเอียดหัวข้อ', empty('ไม่พบหัวข้อนี้')) : '') +
+      id ? panel('รายละเอียดหัวข้อ', trashSlot('skill', id, empty('ไม่พบหัวข้อนี้'))) : '') +
     tabs +
     `<div class="page-tools">
       ${filterLinks('skills', listing, [['','ทั้งหมด'],['mine','ฉันยังไม่ประเมิน'],['answered','ฉันประเมินแล้ว'],['closed','ปิดแล้ว']], 'กรองหัวข้อทักษะ')}
@@ -249,7 +252,7 @@ function skillDetail(item) {
     <div class="row-actions">${item.status === 'open' ? action('assessment', item.my_level === null ? 'ประเมินทักษะของฉัน' : 'แก้ไขการประเมิน', item.id, 'primary') : ''}
     ${action('demand', isManager() ? 'แก้ไขหัวข้อ / สถานะ' : 'แก้ไขหัวข้อ', item.id)}
     ${isManager() ? action('demand-confirm', item.confirmed_at ? 'แก้ช่วงที่ยืนยัน' : 'ยืนยันช่วงใช้จริง', item.id) : ''}
-    ${findHelpButton('skill', item.id, 'หาคนที่มีทักษะนี้')}</div>
+    ${findHelpButton('skill', item.id, 'หาคนที่มีทักษะนี้')}${managerTrash('skill', item.id, 'ลบหัวข้อ')}</div>
     <div class="row-actions">${[['เปิดลิงก์ประกอบ', item.link_url], ['หลักฐานของฉัน', item.my_evidence_url]].filter(([, url]) => url)
       .map(([title, url]) => `<a class="textbtn" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${title}</a>`).join('')}</div>
     ${sourceRequests('skill', item.id)}<div data-evidence="demand:${esc(item.id)}"></div>

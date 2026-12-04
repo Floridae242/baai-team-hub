@@ -74,7 +74,7 @@ async function siteRows(db, user, now, get) {
         .filter(Boolean).join(' · '),
       badges: [row.active ? badge('ใช้งาน', 'green') : badge('เก็บถาวร'), ...(row.active && !row.owners ? [badge('ไม่มีผู้รับผิดชอบ', 'orange')] : [])],
       href: hrefTo('ctc', { site: row.id }),
-      actions: ['site.edit', 'site.assign', 'site.owner', 'site.customer', row.active ? 'site.archive' : 'site.restore'],
+      actions: ['site.edit', 'site.assign', 'site.owner', 'site.customer', row.active ? 'site.archive' : 'site.restore'], trash: 'site:' + row.id,
       csv: { site_code: row.site_code, name: row.name, customer_name: row.customer_name, customer_code: row.customer_code ?? '',
         cadence: row.cadence, status: row.active ? 'ใช้งาน' : 'เก็บถาวร', owners: row.owners ?? '' },
     }));
@@ -96,7 +96,7 @@ async function periodRows(db, user, now, get) {
       sub: [row.site_name, 'กำหนดส่ง ' + adminToday(row.due_at),
         row.followup_on && `ติดตาม ${row.followup_on} (${row.followup_owner_name})`].filter(Boolean).join(' · '),
       badges: [badge(...states[row.report_status]), ...(followupDue(row) ? [badge('เลยวันติดตาม', 'red')] : [])],
-      href: hrefTo('ctc', { id: row.id }), actions: ['period.edit'],
+      href: hrefTo('ctc', { id: row.id }), actions: ['period.edit'], trash: 'period:' + row.id,
     }));
 }
 
@@ -113,7 +113,7 @@ async function proposalRows(db, user, now, get) {
         row.updated_by_name && 'แก้ล่าสุด: ' + row.updated_by_name, 'ผลทดลอง ' + row.results].filter(Boolean).join(' · '),
       badges: [row.archived_at ? badge('เก็บถาวร') : badge('ใช้งาน', 'green')],
       href: hrefTo('ndp', { id: row.id }),
-      actions: row.archived_at ? ['ndp.restore'] : ['ndp.owner', 'ndp.archive'],
+      actions: row.archived_at ? ['ndp.restore'] : ['ndp.owner', 'ndp.archive'], trash: 'proposal:' + row.id,
     }));
 }
 
@@ -131,7 +131,7 @@ async function skillRows(db, user, now, get) {
         'ผู้เสนอ: ' + row.created_by_name, row.updated_by_name && 'แก้ล่าสุด: ' + row.updated_by_name].filter(Boolean).join(' · '),
       badges: [row.status === 'open' ? badge('เปิด', 'green') : badge('เก็บถาวร'), ...(row.status === 'open' && !row.confirmed_at ? [badge('รอยืนยันช่วง', 'orange')] : [])],
       href: hrefTo('skills', { id: row.id }),
-      actions: ['skill.edit', row.status === 'open' ? 'skill.archive' : 'skill.restore'],
+      actions: ['skill.edit', row.status === 'open' ? 'skill.archive' : 'skill.restore'], trash: 'skill:' + row.id,
       csv: { title: row.title, status: row.status === 'open' ? 'เปิด' : 'เก็บถาวร', priority: priority[row.priority], starts_on: row.starts_on,
         ends_on: row.ends_on, site: row.site_name ?? '', confirmed: row.confirmed_at ? 'ยืนยันแล้ว' : 'รอยืนยัน', proposed_by: row.created_by_name },
     }));
@@ -168,7 +168,7 @@ async function knowledgeRows(db, user, now, get) {
         .filter(Boolean).join(' · '),
       badges: [row.status === 'published' ? badge('เผยแพร่', 'green') : badge('จัดเก็บ')],
       href: hrefTo('knowledge', { id: row.id }),
-      actions: row.status === 'published' ? ['knowledge.classify', 'knowledge.archive'] : ['knowledge.restore'],
+      actions: row.status === 'published' ? ['knowledge.classify', 'knowledge.archive'] : ['knowledge.restore'], trash: 'knowledge:' + row.id,
       data: { source: row.source ?? '', tags: row.tags ?? '' },
     }));
 }
@@ -190,11 +190,11 @@ async function communityRows(db, user, now, get) {
       id: row.id, title: row.body.slice(0, 80), sub: [`คำตอบของ ${row.author_name}`, 'ในหัวข้อ ' + row.title, row.hidden_reason && 'เหตุผล: ' + row.hidden_reason]
         .filter(Boolean).join(' · '),
       badges: [row.hidden_at ? badge('ซ่อนอยู่', 'red') : badge('แสดง', 'green')], href: hrefTo('community', { id: row.topic_id }),
-      actions: [row.hidden_at ? 'reply.unhide' : 'reply.hide'],
+      actions: [row.hidden_at ? 'reply.unhide' : 'reply.hide'], trash: 'reply:' + row.id,
     }));
   }
   return topics.filter(wanted).map((row) => ({
-    id: row.id, title: row.title, sub: ['ผู้ตั้ง: ' + row.author_name, row.hidden_reason && 'เหตุผล: ' + row.hidden_reason].filter(Boolean).join(' · '),
+    id: row.id, trash: 'topic:' + row.id, title: row.title, sub: ['ผู้ตั้ง: ' + row.author_name, row.hidden_reason && 'เหตุผล: ' + row.hidden_reason].filter(Boolean).join(' · '),
     badges: [row.hidden_at ? badge('ซ่อนอยู่', 'red') : badge('แสดง', 'green'), ...(row.status === 'closed' ? [badge('ปิดรับคำตอบ')] : []),
       ...(row.pinned_at ? [badge('ปักหมุด', 'blue')] : [])],
     href: hrefTo('community', { id: row.id }),

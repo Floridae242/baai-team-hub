@@ -174,12 +174,15 @@ async function saveCard(db, user, now, id, body) {
   });
 }
 
-async function deleteCard(db, user, id) {
+// The card goes to the trash with its attachments untouched, so restoring brings both back.
+async function deleteCard(db, user, now, id) {
   return db.transaction(async (tx) => {
     await requireActor(tx, user);
     if (!await mayEdit(tx, user, 'card', id)) notFound();
-    await tx.prepare("DELETE FROM attachments WHERE team_id=? AND target_kind='card' AND target_id=?").bind(user.team_id, id).run();
-    await tx.prepare('DELETE FROM portfolio_cards WHERE team_id=? AND user_id=? AND id=?').bind(user.team_id, user.id, id).run();
+    const card = await first(tx, 'SELECT title FROM portfolio_cards WHERE team_id=? AND id=?', user.team_id, id);
+    await tx.prepare('UPDATE portfolio_cards SET featured=0 WHERE team_id=? AND user_id=? AND id=?').bind(user.team_id, user.id, id).run();
+    await markDeleted(tx, user, now, 'card', id, null);
+    await auditEvent(tx, user, now, 'trash.delete', id, { type: trashTypes.card.label, title: card.title, role: user.role });
     return { id };
   });
 }

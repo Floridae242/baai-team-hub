@@ -73,10 +73,14 @@ test('members comment, edit their own comment, and only the author or an admin d
   assert.equal((await detail(req, 'demo-member')).comments[0].body, 'แก้ข้อความแล้ว');
 
   assert.equal((await req(path + '/delete', 'demo-member', {})).status, 403);
-  assert.equal((await req(path + '/delete', 'demo-lead', {})).status, 200);
+  assert.equal((await req(path + '/delete', 'demo-lead', {})).status, 400);
+  assert.equal((await req(path + '/delete', 'demo-lead', { reason: 'นอกเรื่อง' })).status, 200);
   assert.deepEqual((await detail(req, 'demo-member')).comments, []);
   const actions = (await db.prepare("SELECT action,details FROM audit_events WHERE action LIKE 'knowledge.comment%' ORDER BY created_at,action").bind().all()).results.map((row) => row.action).sort();
-  assert.deepEqual(actions, ['knowledge.comment.add', 'knowledge.comment.delete', 'knowledge.comment.edit']);
+  assert.deepEqual(actions, ['knowledge.comment.add', 'knowledge.comment.edit']);
+  const removal = await db.prepare("SELECT actor_id,details FROM audit_events WHERE action='trash.delete' AND target_id=?").bind(comment.id).first();
+  assert.equal(removal.actor_id, 'demo-lead');
+  assert.match(removal.details, /นอกเรื่อง/);
 });
 
 test('reactions are refused on drafts, archived posts, other teams and inactive members', async (t) => {

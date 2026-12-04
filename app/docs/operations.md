@@ -46,6 +46,45 @@
 - ตั้งมอนิเตอร์ให้เรียก `GET /api/health` จาก HTTPS ของสภาพแวดล้อมนั้น และแจ้งผู้ดูแลเมื่อได้รับสถานะนอกกลุ่ม 2xx หรือปลายทางไม่ตอบ ตรวจ Entra, SAP และสิทธิ์สมาชิกด้วยขั้นตอน smoke test แยก
 - ตรวจ error logs โดยเริ่มจากเวลา เส้นทาง รหัส HTTP และรุ่น image เก็บเฉพาะข้อมูลที่จำเป็นต่อการวิเคราะห์ ปิดบังเนื้อหาโพสต์ ข้อมูลพนักงาน โทเคน คุกกี้ และคีย์
 - หากรุ่นใหม่มีปัญหา ให้หยุดเปิดผู้ใช้เพิ่ม ตรวจว่ารุ่นก่อนหน้าใช้กับ schema ปัจจุบันได้ แล้วเปิด image รุ่นเดิม ทดสอบ health, การลงชื่อเข้าใช้, สิทธิ์ และการอ่านเขียนอีกครั้ง การย้อน image ไม่ได้ย้อนฐานข้อมูล
+- ย้อน migration `006_trash.sql` (เฉพาะเมื่อจำเป็น): **ทุกรายการในถังขยะจะกลับมาแสดงเหมือนไม่เคยถูกลบ** สำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน ถ้ามีรอบรายงานที่สร้างทับช่วงวันของรอบในถังขยะ รอบทั้งสองจะอยู่คู่กัน ให้ตรวจก่อนย้อน หยุดแอปแล้วรันคำสั่งด้านล่าง จะย้อน `005` ต้องย้อน `006` ก่อน (ซ้อมบน PGlite ในเครื่องแล้ว 4 ธ.ค. 2569 ยังไม่ได้ซ้อมบน Azure)
+
+```sql
+BEGIN;
+DROP VIEW attachments, portfolio_cards, community_replies, community_topics, knowledge_comments, knowledge_posts,
+  topic_comments, topic_entries, skill_demands, ndp_proposals, site_updates, reporting_periods, sites;
+DROP TRIGGER reporting_period_no_overlap ON reporting_periods_all;
+DO $$
+DECLARE name TEXT;
+BEGIN
+  FOREACH name IN ARRAY ARRAY['sites','reporting_periods','site_updates','ndp_proposals','skill_demands','topic_entries','topic_comments',
+    'knowledge_posts','knowledge_comments','community_topics','community_replies','portfolio_cards','attachments'] LOOP
+    EXECUTE format('ALTER TABLE %I DROP COLUMN deleted_at, DROP COLUMN deleted_by, DROP COLUMN deleted_role, DROP COLUMN deleted_reason', name || '_all');
+    EXECUTE format('ALTER TABLE %I RENAME TO %I', name || '_all', name);
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION reporting_period_no_overlap() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM reporting_periods p WHERE p.team_id = NEW.team_id AND p.site_id = NEW.site_id
+      AND p.starts_on <= NEW.ends_on AND p.ends_on >= NEW.starts_on AND p.id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'reporting_period_overlap' USING ERRCODE = '23P01', CONSTRAINT = 'reporting_period_overlap';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER reporting_period_no_overlap AFTER INSERT OR UPDATE OF site_id, starts_on, ends_on ON reporting_periods
+FOR EACH ROW EXECUTE FUNCTION reporting_period_no_overlap();
+CREATE OR REPLACE FUNCTION community_reply_activity() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE community_topics SET last_activity_at = GREATEST(last_activity_at, NEW.created_at)
+  WHERE team_id = NEW.team_id AND id = NEW.topic_id;
+  RETURN NULL;
+END $$;
+DELETE FROM schema_migrations WHERE version='006_trash.sql';
+COMMIT;
+```
+
+- การเพิ่มคอลัมน์ในตารางที่มีถังขยะ: migration ใหม่ต้องแก้ตาราง `<ชื่อ>_all` แล้ว `CREATE OR REPLACE VIEW <ชื่อ>` ซ้ำ มิฉะนั้น view จะไม่เห็นคอลัมน์ใหม่
 - ย้อน migration `005_admin_center.sql` (เฉพาะเมื่อจำเป็น): **หัวข้อและคำตอบที่ซ่อนจะกลับมาแสดง และข้อเสนอที่เก็บถาวรจะกลับมาเป็นรายการปกติ** สำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน ลบคอลัมน์ `sites.created_by, created_at, updated_by, updated_at`, `ndp_proposals.owner_id, archived_at, archived_by`, `community_topics.pinned_at, hidden_at, hidden_reason`, `community_replies.hidden_at, hidden_reason` แล้วลบแถว `005_admin_center.sql` จาก `schema_migrations` (ซ้อมบน PGlite ในเครื่องแล้ว 4 ธ.ค. 2569 ยังไม่ได้ซ้อมบน Azure) จะย้อน `004` ต้องย้อน `005` ก่อน
 - ย้อน migration `004_collaboration.sql` (เฉพาะเมื่อจำเป็น): ปกติย้อนเฉพาะ image รุ่นก่อนหน้าใช้ฐานนี้ได้ แต่หัวข้อทักษะที่ไม่ระบุไซต์จะไม่แสดง และพอร์ตกลับไปเห็นเฉพาะเจ้าของกับหัวหน้าทีม การลบตารางจะ**ลบรายการร่วม ความคิดเห็น การติดตาม ประวัติ และการแจ้งเตือน** ต้องสำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน ลบ `notification_settings`, `notifications`, `topic_history`, `topic_follows`, `topic_comments`, `topic_entries`, `site_profiles` ลบแถว `attachments` ที่ `target_kind` เป็น `entry`, `comment`, `demand` แล้วคืน constraint `attachments_target_kind_check` เป็น `card, knowledge, ctc, ndp` ลบคอลัมน์ที่เพิ่มใน `skill_demands`, `ndp_proposals`, `portfolios.audience`, `skill_assessments.evidence_url` ก่อนคืน `skill_demands.site_id` เป็น `NOT NULL` ต้องกำหนดไซต์หรือลบหัวข้อที่ไม่มีไซต์ และลบแถว `004_collaboration.sql` จาก `schema_migrations` จะย้อน `003` หรือ `002` ต้องย้อน `004` ก่อน (ยังไม่ได้ซ้อม)
 - ย้อน migration `003_help_and_scores.sql` (เฉพาะเมื่อจำเป็น): ปกติย้อนเฉพาะ image รุ่นก่อนหน้าใช้ฐานที่มีตารางใหม่ได้ การลบตารางจะ**ลบคำขอ การมอบหมาย ประวัติ ความพร้อม และวันเลือกคำตอบ** ต้องสำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน ลบตามลำดับ `help_request_events`, `help_requests`, `help_availability`, `community_solution_events` ลบค่า `team_settings` ที่ `setting_key='leaderboard'` และลบแถว `003_help_and_scores.sql` จาก `schema_migrations` ถ้าจะย้อน `002` ด้วยให้ย้อน `003` ก่อน

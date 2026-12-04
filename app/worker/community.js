@@ -13,6 +13,7 @@ const topicQuery = `
     EXISTS (SELECT 1 FROM community_helpful_votes v WHERE v.team_id=t.team_id AND v.topic_id=t.id AND v.user_id=?) AS helpful_by_me
   FROM community_topics t JOIN users u ON u.id=t.author_id
   LEFT JOIN community_solutions s ON s.team_id=t.team_id AND s.topic_id=t.id
+    AND EXISTS (SELECT 1 FROM community_replies live WHERE live.team_id=s.team_id AND live.id=s.reply_id)
   WHERE t.team_id=? AND ${actorAllowed()}
     AND (t.hidden_at IS NULL OR ${seesHidden('t.team_id')})`;
 

@@ -52,6 +52,7 @@ async function listEvidence(db, user, kind, ids) {
   return all(db, `
     SELECT a.id,a.target_id,a.kind,a.file_id,a.url,a.post_id,a.label,a.note,
       f.name AS file_name,f.mime,f.size,k.title AS post_title,k.type AS post_type
+      ,CASE WHEN a.file_id IS NULL THEN 0 ELSE (SELECT count(*) FROM attachments o WHERE o.team_id=a.team_id AND o.file_id=a.file_id AND o.id<>a.id) END AS other_refs
     FROM attachments a
     LEFT JOIN files f ON f.team_id=a.team_id AND f.id=a.file_id
     LEFT JOIN knowledge_posts k ON k.team_id=a.team_id AND k.id=a.post_id AND ${postVisibleTo}
@@ -106,6 +107,13 @@ async function replaceEvidence(tx, user, now, kind, targetId, items) {
   // Hub entries this person cannot open were never shown to them, so saving must not remove them.
   const unseen = `kind='hub' AND NOT EXISTS (SELECT 1 FROM knowledge_posts k
     WHERE k.team_id=attachments.team_id AND k.id=attachments.post_id AND ${postVisibleTo})`;
+  // What was taken off goes to the trash; what stays is rewritten in its new order.
+  const shown = await all(tx, `SELECT id,kind,file_id,url,post_id,label FROM attachments
+    WHERE team_id=? AND target_kind=? AND target_id=? AND NOT (${unseen})`, team, kind, targetId, user.id);
+  for (const row of shown.filter((item) => !kept.has(keyOf(item)))) {
+    await markDeleted(tx, user, now, 'attachment', row.id, null);
+    await auditEvent(tx, user, now, 'trash.delete', row.id, { type: trashTypes.attachment.label, title: row.label || row.url || 'ไฟล์แนบ', role: user.role });
+  }
   await tx.prepare(`DELETE FROM attachments WHERE team_id=? AND target_kind=? AND target_id=? AND NOT (${unseen})`)
     .bind(team, kind, targetId, user.id).run();
   for (const [position, item] of items.entries()) {

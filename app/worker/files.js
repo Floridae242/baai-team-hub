@@ -52,9 +52,10 @@ function fileName(request) {
   return textField(raw.replace(/[\u0000-\u001f\u007f/\\]/g, ' '), 'ชื่อไฟล์', 150);
 }
 
-const unreferenced = `NOT EXISTS (SELECT 1 FROM attachments a WHERE a.team_id=files.team_id AND a.file_id=files.id)
+// Items in the trash still hold their files, so these read the _all tables.
+const unreferenced = `NOT EXISTS (SELECT 1 FROM attachments_all a WHERE a.team_id=files.team_id AND a.file_id=files.id)
   AND NOT EXISTS (SELECT 1 FROM portfolios p WHERE p.team_id=files.team_id AND (p.cover_file_id=files.id OR p.avatar_file_id=files.id))
-  AND NOT EXISTS (SELECT 1 FROM portfolio_cards c WHERE c.team_id=files.team_id AND c.cover_file_id=files.id)`;
+  AND NOT EXISTS (SELECT 1 FROM portfolio_cards_all c WHERE c.team_id=files.team_id AND c.cover_file_id=files.id)`;
 
 // The same upload key returns the first upload, so a retry never stores a second copy.
 async function uploadFile(db, user, now, request) {

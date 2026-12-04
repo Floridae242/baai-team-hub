@@ -36,6 +36,7 @@ function communityRow(topic, params) {
   const category = communityCategories[topic.category];
   return `<article class="forum-row">
     <span class="forum-avatar" aria-hidden="true">${esc(Array.from(topic.author_name)[0] || '')}</span>
+    ${postMenu('topic', topic)}
     <div class="forum-summary">
       <div class="forum-labels">${pill(category.title, topic.category)}${topic.solution_reply_id ? pill('มีคำตอบที่ช่วยได้', 'green', 'status-success') : ''}
         ${topic.status === 'closed' ? pill('ปิดรับคำตอบ') : ''}${topic.pinned_at ? pill('ปักหมุด', 'blue') : ''}
@@ -121,12 +122,14 @@ function communityThread(data, params) {
     ${canChoose ? `<div class="row-actions">
       <button type="button" class="btn secondary" data-action="topic-solution" data-id="${esc(topic.id)}"
         data-reply-id="${esc(reply.id)}" data-accepted="${!marked}">
-        ${marked ? 'ยกเลิกการเลือกคำตอบ' : 'เลือกเป็นคำตอบที่ช่วยได้'}</button></div>` : ''}</article>`;
+        ${marked ? 'ยกเลิกการเลือกคำตอบ' : 'เลือกเป็นคำตอบที่ช่วยได้'}</button></div>` : ''}
+    <div class="row-actions">${managerTrash('reply', reply.id, 'ลบคำตอบ')}</div></article>`;
   const replyRows = replies.filter((reply) => reply.id !== solution?.id).map((reply) => replyRow(reply)).join('');
   const otherReplies = replyRows || empty(solution ? 'ไม่มีคำตอบอื่นในหน้านี้' : 'ยังไม่มีคำตอบในกระทู้นี้');
   return `<div class="forum-thread">
     ${buttonLink(link('community', back), 'กลับไปยังกระทู้ทั้งหมด')}
     ${panel(topic.title, `<div class="section-body">
+      ${postMenu('topic', topic)}
       <div class="forum-labels">${pill(communityCategories[topic.category].title, topic.category)}</div>
       <div class="forum-meta"><strong>${personLink(topic.author_id, topic.author_name)}</strong><span>${esc(timeLabel(topic.created_at))}</span></div>
       <p class="forum-body">${esc(topic.body)}</p>${topicActions}</div>`, '', 'discussion')}

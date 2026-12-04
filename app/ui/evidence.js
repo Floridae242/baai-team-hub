@@ -8,7 +8,7 @@ const fileUrl = (id) => '/api/files/' + encodeURIComponent(id);
 const sizeLabel = (size) => size > 1048576 ? (size / 1048576).toFixed(1) + ' MB' : Math.ceil(size / 1024) + ' KB';
 const isImage = (item) => item.mime?.startsWith('image/');
 const fromServer = (row) => ({ kind: row.kind, file_id: row.file_id, url: row.url, post_id: row.post_id, label: row.label, note: row.note,
-  name: row.file_name || row.post_title || row.url, mime: row.mime, size: row.size, post_type: row.post_type, status: 'done' });
+  name: row.file_name || row.post_title || row.url, mime: row.mime, size: row.size, post_type: row.post_type, other_refs: Number(row.other_refs) || 0, status: 'done' });
 
 function evidenceList(items) {
   if (!items.length) return '<p class="sub">ยังไม่มีหลักฐานแนบ</p>';
@@ -40,7 +40,7 @@ const evidenceFields = (withCover) => `<fieldset class="evidence" data-evidence-
   <ul class="evidence-results" data-evidence-results></ul>
   <ol class="evidence-items" data-evidence-items></ol>
   <p class="field-error" data-evidence-message role="status"></p>
-  <p class="field-hint">“เอาออก” คือเลิกแนบกับรายการนี้ รายการอื่นที่ใช้ไฟล์เดียวกันยังเห็นไฟล์ ไฟล์ที่ไม่มีรายการใดใช้จะถูกลบหลัง 7 วัน</p>
+  <p class="field-hint">“เอาออก” คือเลิกแนบกับรายการนี้ รายการอื่นที่ใช้ไฟล์เดียวกันยังเห็นไฟล์ สิ่งที่เอาออกหลังบันทึกจะอยู่ในถังขยะของทีมและกู้คืนได้ ลิงก์ภายนอกลบเฉพาะการอ้างอิงใน Hub</p>
   ${withCover ? '<div class="formgroup"><label for="field-cover_file_id">ภาพปกการ์ด (จากรูปที่แนบ)</label><select id="field-cover_file_id" name="cover_file_id"></select></div>' : ''}
 </fieldset>`;
 
@@ -48,7 +48,8 @@ function drawEvidence(editor) {
   const { items, cover } = editors.get(editor);
   const statusText = { done: 'พร้อมบันทึก', uploading: 'กำลังอัปโหลด…', failed: 'อัปโหลดไม่สำเร็จ' };
   editor.querySelector('[data-evidence-items]').innerHTML = items.map((item, index) => `<li class="evidence-row ${item.status}">
-    <div class="evidence-title"><b>${esc(item.name)}</b> <span class="sub">${item.kind === 'file' ? sizeLabel(item.size) + ' · ' : ''}${statusText[item.status]}${item.error ? ' · ' + esc(item.error) : ''}</span></div>
+    <div class="evidence-title"><b>${esc(item.name)}</b> <span class="sub">${item.kind === 'file' ? sizeLabel(item.size) + ' · ' : ''}${statusText[item.status]}${item.error ? ' · ' + esc(item.error) : ''}</span>
+      ${item.other_refs ? `<span class="field-hint">มีอีก ${item.other_refs} รายการใช้ไฟล์นี้ การเอาออกที่นี่ไม่กระทบรายการเหล่านั้น</span>` : ''}</div>
     <label class="sr-only" for="ev-label-${index}">ชื่อที่แสดงของ ${esc(item.name)}</label>
     <input id="ev-label-${index}" data-ev-field="label" data-index="${index}" maxlength="150" placeholder="ชื่อที่แสดง" value="${esc(item.label)}">
     <label class="sr-only" for="ev-note-${index}">คำอธิบายของ ${esc(item.name)}</label>

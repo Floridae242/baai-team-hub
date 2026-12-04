@@ -29,6 +29,7 @@ const pages = [
   ['learning', 'team', 'การแชร์และการเรียนรู้'],
   ['help', 'team', 'หาคนช่วย'],
   ['leaderboard', 'status-success', 'อันดับการแบ่งปัน'],
+  ['trash', 'document', 'ถังขยะ'],
   ['profile', 'profile', 'โปรไฟล์ของฉัน'],
   ['guide', 'info', 'วิธีใช้'],
 ];

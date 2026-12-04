@@ -50,7 +50,7 @@ function entryCard(entry) {
     <p class="sub">สร้างโดย ${personLink(entry.created_by, entry.created_by_name)} · ${esc(timeLabel(entry.created_at))}
       ${entry.updated_at === entry.created_at ? '' : ` · แก้ล่าสุดโดย ${esc(entry.updated_by_name)} · ${esc(timeLabel(entry.updated_at))}`}</p>
     <div class="row-actions">${entry.source_comment_id ? textLink(anchorHref('c-' + entry.source_comment_id), 'ความคิดเห็นต้นทาง') : ''}
-      ${topicData.can.write ? action('topic-entry-edit', 'แก้ไข', entry.id) : ''}${copyButton('e-' + entry.id)}</div>
+      ${topicData.can.write ? action('topic-entry-edit', 'แก้ไข', entry.id) : ''}${copyButton('e-' + entry.id)}${managerTrash('entry', entry.id)}</div>
   </article>`;
 }
 
@@ -74,7 +74,7 @@ function topicComment(comment, reply = false) {
       ${topicData.can.write ? action('topic-reply', 'ตอบกลับ', comment.id) + action('topic-task', 'สร้างงานติดตาม', comment.id) : ''}
       ${comment.can_edit ? action('topic-comment-edit', 'แก้ไข', comment.id) : ''}
       ${topicData.can.manage ? action('topic-pin', comment.pinned_by ? 'เลิกปักหมุด' : 'ปักหมุด', comment.id) : ''}
-      ${copyButton('c-' + comment.id)}</div>
+      ${copyButton('c-' + comment.id)}${managerTrash('comment', comment.id)}</div>
   </li>`;
 }
 

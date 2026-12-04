@@ -160,6 +160,7 @@ function knowledgePerson(id, name) {
 
 function knowledgeCard(post, page, params, titleTag = 'h2') {
   return `<article class="knowledge-card">
+    ${postMenu('knowledge', post)}
     <div class="knowledge-card-labels">
       ${pill(knowledgeTypeLabel(post.type), knowledgeTypeColors[post.type])}
       ${post.source ? pill(post.source.toUpperCase()) : ''}
@@ -369,6 +370,7 @@ function knowledgeDetail(post, page, params) {
   return `${textLink(knowledgeBack(page, params), '← กลับไปยังรายการ')}
     <article class="knowledge-detail">
       <header class="knowledge-detail-header">
+        ${postMenu('knowledge', post)}
         <div class="knowledge-card-labels">${pill(knowledgeTypeLabel(post.type), knowledgeTypeColors[post.type])}
           ${post.source ? pill(post.source.toUpperCase()) : ''}${pill(...knowledgeStatus[post.status])}</div>
         <h1 tabindex="-1">${esc(post.title)}</h1>

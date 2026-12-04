@@ -111,7 +111,8 @@ function admRow(row, bulk) {
     <p>${esc(row.sub)}</p><div class="row-actions">${row.href ? `<a class="btn secondary" href="${esc(row.href)}">เปิดรายการ</a>` : ''}
     ${(row.links ?? []).map((item) => `<a class="btn secondary" href="${esc(item.href)}">${esc(item.label)}</a>`).join('')}
     ${admData.view === 'members' ? `<a class="btn secondary" href="${esc(admLink('audit', { target: row.id }))}">ประวัติสิทธิ์</a>` : ''}
-    ${row.actions.map((name) => admButton('act', admRowActions[name], `data-name="${name}" data-id="${esc(row.id)}"`)).join('')}</div></article>`;
+    ${row.actions.map((name) => admButton('act', admRowActions[name], `data-name="${name}" data-id="${esc(row.id)}"`)).join('')}
+    ${row.trash ? trashButton(...row.trash.split(':')) : ''}</div></article>`;
 }
 
 async function admList(params, view) {

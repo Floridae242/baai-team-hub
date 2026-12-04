@@ -29,7 +29,7 @@ function knowledgeComment(comment, open) {
     <p class="knowledge-prose">${esc(comment.body)}</p>
     ${open && removable ? `<div class="row-actions">
       ${own ? action('comment-edit', 'แก้ไขความคิดเห็น', comment.id) : ''}
-      ${action('comment-delete', 'ลบความคิดเห็น', comment.id)}</div>` : ''}
+      ${own ? action('comment-delete', 'ลบความคิดเห็น', comment.id) : trashButton('knowledge_comment', comment.id, 'ลบความคิดเห็น')}</div>` : ''}
   </li>`;
 }
 
@@ -108,7 +108,7 @@ function commentEditForm(id) {
 
 function commentDeleteForm(id) {
   const comment = shownPost.comments.find((item) => item.id === id);
-  formDialog('ลบความคิดเห็น', `ของ ${comment.author_name} · ลบแล้วกู้คืนไม่ได้`,
+  formDialog('ลบความคิดเห็น', `ของ ${comment.author_name} · ย้ายไปถังขยะ กู้คืนได้`,
     `<p class="knowledge-prose">${esc(comment.body)}</p>`,
     `/api/knowledge-comments/${encodeURIComponent(id)}/delete`, 'comment-delete', {
       requiredNote: 'ยืนยันการลบ',
