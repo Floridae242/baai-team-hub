@@ -1,7 +1,7 @@
 # BAAI Team Hub · สถานะและประวัติโปรเจกต์
 
 **อัปเดตล่าสุด** 4 ธันวาคม 2569 (เวลาไทย) · รุ่น UAT ที่ไม่มีโหมดทดลอง (`npm run build:uat`) และชุดส่งมอบใหม่ บน branch `feat/trash-roles-logs`  
-**สถานะ** ตรวจบนเครื่องเท่านั้น **ยังไม่พร้อมให้ทีมใช้** จนกว่าจะทดสอบด้วยบัญชี ZyGen จริงบน UAT ที่ได้รับอนุมัติ push branch ขึ้น GitHub แล้ว **ยังไม่ merge, deploy หรือทดสอบกับ Entra, SAP, Azure จริง** repository เป็น **public** **งานถัดไป:** รอ IT ตามหัวข้อ 4  
+**สถานะ** ตรวจบนเครื่องเท่านั้น **ยังไม่พร้อมให้ทีมใช้** จนกว่าจะทดสอบด้วยบัญชี ZyGen จริงบน UAT ที่ได้รับอนุมัติ merge เข้า `main` และ push แล้ว **ยังไม่ deploy หรือทดสอบกับ Entra, SAP, Azure จริง** repository เป็น **public** **งานถัดไป:** รอ IT ตามหัวข้อ 4  
 **ขอบเขตนำร่อง** ทีม BAAI ของ ZyGen  
 **ชุดทดลองบนเครื่อง** `npm run dev` (ข้อมูลสมมติ ไม่ใช่รุ่นที่ deploy) โปรเซสที่เปิดค้างตั้งแต่ก่อนงานนี้ยังเป็นรุ่นเก่าจนกว่าจะรีสตาร์ต
 
@@ -149,6 +149,7 @@ npm run dev
 
 | วันที่ | งานและผลกระทบ | ส่วนที่เกี่ยวข้อง / หลักฐาน |
 | --- | --- | --- |
+| 4 ธ.ค. 2569 | merge `feat/trash-roles-logs` เข้า `main` ตามคำสั่งเจ้าของงาน (fast-forward ไม่มี conflict ไม่เปิด PR) และ push บั๊กปุ่ม “เพิ่มสมาชิก” จึงแก้บน `main` แล้ว ไม่ได้รันเทสต์ซ้ำเพราะซอร์สแอปไม่เปลี่ยนจาก commit `b424445` ที่ตรวจแล้ว repository ยังเป็น public ไม่มีการ deploy | `git log` |
 | 4 ธ.ค. 2569 | push branch `feat/trash-roles-logs` ขึ้น GitHub (ไม่เปิด PR ไม่ merge) ตรวจก่อน push พบว่า repository เป็น public ต่างจากตอนสร้างซึ่งเป็น private เจ้าของงานสั่งให้ push ทั้งที่ public สแกน commit ที่ push ไม่พบรหัสลับหรืออีเมลเจ้าของ เรื่องที่ยังต้องตัดสินใจ: ซอร์ส คู่มือระบบ ที่อยู่ SAP Sync Hub และภาพที่ยังไม่มีเอกสารสิทธิ์ เปิดให้คนทั่วไปเห็น | `git log`, `RELEASE.txt` |
 | 4 ธ.ค. 2569 | localhost: แก้บั๊กที่ปุ่ม “เพิ่มสมาชิก” ใน Admin Center กดแล้วไม่เปิดฟอร์มถ้ายังไม่เคยเปิด “ตั้งค่าทีม” (มีมาตั้งแต่รุ่น Admin Center ซึ่งอยู่บน `main` ด้วย) ทีมว่างจึงเพิ่มสมาชิกคนแรกจากหน้านั้นไม่ได้ เพิ่มเทสต์หน้าเว็บของ build UAT และสิทธิ์ตามบทบาทบน artifact นั้น ผล: `npm test` 166/166, เบราว์เซอร์ 141/141, PostgreSQL 148/148, ซ้อม image ใหม่ผ่าน build ID `57954283ecb2` ยังไม่ได้ทดสอบกับบัญชีจริงบน UAT | `ui/app.js`, `tests/admin-browser.test.mjs`, `tests/uat-bundle-browser.test.mjs`, `tests/entra.test.mjs` |
 | 4 ธ.ค. 2569 | localhost/Docker/PostgreSQL ชั่วคราว (branch `feat/trash-roles-logs`): เอาโหมดทดลองออกจาก artifact ที่ deploy เพิ่ม `npm run build:uat` ตัวตรวจ artifact และให้ Dockerfile ใช้ แยกโค้ดพัฒนาไป `worker/modes-dev.js`, `ui/modes-dev.js` หน้าว่างของ CTC, รายการใน Admin Center และบันทึก บอกว่ายังไม่มีข้อมูลแทนข้อความเรื่องตัวกรอง ทีมว่างเห็น “ยังไม่มีไซต์ในทีม” พร้อมปุ่ม “เพิ่มไซต์” ไม่เปลี่ยนฐานข้อมูลและสิทธิ์ ไม่พบไฟล์ `BAAI_UAT_No_Mock.patch` จึงทำจากซอร์สล่าสุด ผล: `npm test` 166/166, เบราว์เซอร์ 137/137, PostgreSQL 148/148, ซ้อม image ผ่าน (รอบเบราว์เซอร์แรกค้าง 1 ครั้งที่เทสต์หน้า Login จากลิงก์ลึก รันเดี่ยวและรันทั้งชุดอีกสองรอบผ่าน ยังไม่ทราบสาเหตุ) **ยังไม่ได้ทดสอบ:** Entra, SAP, Azure, TLS, บัญชีจริง, Safari, มือถือจริง | [uat-data-sources.md](uat-data-sources.md), [deploy-uat.md](deploy-uat.md), `scripts/check-uat-artifact.mjs`, `tests/uat-artifact.test.mjs`, `RELEASE.txt` |
