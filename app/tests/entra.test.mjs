@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { SignJWT, base64url, exportJWK, generateKeyPair } from 'jose';
 import { testDB } from './support/db.mjs';
 import { BAAI, seedDemo } from '../scripts/seed.mjs';
-import worker from '../dist/server/index.js';
+// The same flow runs against the deployable build: see tests/uat-artifact.test.mjs.
+const { default: worker } = await import(process.env.BAAI_ARTIFACT || '../dist/server/index.js');
 
 const origin = 'https://baai.example.test';
 const tenant = 'aa000000-1234-4567-8910-111111111111';
@@ -121,6 +122,13 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
   assert.equal(signedInData.user.id, 'demo-member');
   assert.equal(signedInData.employee.employeeGroupName, 'Pilot Team');
   assert.equal(signedInData.employee.employeeId, 'ZGTEST1');
+  // What a signed-in member writes is there on the next read.
+  const written = await app('/api/community', { method: 'POST', headers: { Cookie: session, Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category: 'question', title: 'หัวข้อจากบัญชี Entra', body: 'เนื้อหา' }) });
+  assert.equal(written.status, 200);
+  const { id: topicId } = await written.json();
+  const readBack = await (await app('/api/community?id=' + topicId, { headers: { Cookie: session } })).json();
+  assert.ok(JSON.stringify(readBack).includes('หัวข้อจากบัญชี Entra'));
   const cm = (await (await app('/api/me/cm-stats', { headers: { Cookie: session } })).json());
   assert.equal(cm.roles.coach.coveragePct, 0);
   assert.equal(cm.roles.mentee.coveragePct, null);

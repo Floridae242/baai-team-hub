@@ -122,14 +122,22 @@ test('lesson progress is kept per person and stripped to known fields', async (t
 
 test('UI scripts share one scope, so no top-level name is declared twice', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
-  const seen = new Map();
-  const duplicates = [];
-  for (const file of (await readdir(new URL('../ui/', import.meta.url))).filter((name) => name.endsWith('.js'))) {
-    const source = await readFile(new URL('../ui/' + file, import.meta.url), 'utf8');
-    for (const [, name] of source.matchAll(/^(?:async )?(?:function\*? |const |let |var |class )([A-Za-z0-9_$]+)/gm)) {
-      if (seen.has(name)) duplicates.push(`${name}: ${seen.get(name)}, ${file}`);
-      seen.set(name, file);
+  const files = (await readdir(new URL('../ui/', import.meta.url))).filter((name) => name.endsWith('.js'));
+  const declared = async (file) => [...(await readFile(new URL('../ui/' + file, import.meta.url), 'utf8'))
+    .matchAll(/^(?:async )?(?:function\*? |const |let |var |class )([A-Za-z0-9_$]+)/gm)].map(([, name]) => name);
+  // Each build takes one of the two mode files.
+  for (const other of ['modes-uat.js', 'modes-dev.js']) {
+    const seen = new Map();
+    const duplicates = [];
+    for (const file of files.filter((name) => name !== other)) {
+      for (const name of await declared(file)) {
+        if (seen.has(name)) duplicates.push(`${name}: ${seen.get(name)}, ${file}`);
+        seen.set(name, file);
+      }
     }
+    assert.deepEqual(duplicates, []);
   }
-  assert.deepEqual(duplicates, []);
+  // Every hook the development file offers also exists in the deployable one.
+  const [dev, uat] = await Promise.all(['modes-dev.js', 'modes-uat.js'].map(declared));
+  assert.deepEqual(uat.sort(), dev.filter((name) => name !== 'googleMark').sort());
 });

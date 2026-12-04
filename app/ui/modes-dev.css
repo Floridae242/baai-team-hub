@@ -1,0 +1,7 @@
+/* Only the demo account switcher. */
+.demo-control { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); }
+.demo-control select { width: auto; min-width: 96px; }
+@media (max-width: 760px) {
+  .demo-control { font-size: .76rem; gap: 5px; }
+  .demo-control select { min-width: 80px; padding-inline: 6px; font-size: .87rem; }
+}

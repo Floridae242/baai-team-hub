@@ -29,12 +29,15 @@
 docker build --platform linux/amd64 -t <registry>/baai-team-hub:<รุ่น> .
 ```
 
+image สร้างด้วย `npm run build:uat` จากซอร์สที่ส่ง build จะล้มเหลวถ้า artifact ยังมีหน้า เส้นทาง หรือทางเข้าของโหมดทดลอง (`scripts/check-uat-artifact.mjs`) ตรวจ image ที่ได้ซ้ำได้ด้วย
+`docker run --rm -v "$PWD/scripts/check-uat-artifact.mjs:/tmp/check.mjs:ro" <image> node /tmp/check.mjs dist/server/index.js`
+
 image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` และ dependency ที่ใช้รัน ไม่มีเทสต์ เอกสาร ฐานในเครื่อง หรือไฟล์ฟอนต์
-ตรวจว่า image มาจากซอร์สที่ส่งมอบ: `sha256sum dist/server/index.js` ใน image ต้องตรงกับค่าใน `RELEASE.txt` ของชุดส่งมอบ
+ตรวจว่า image มาจากซอร์สที่ส่งมอบ: `sha256sum dist/server/index.js` ใน image ต้องตรงกับค่าของ `dist-uat/server/index.js` ใน `RELEASE.txt` ของชุดส่งมอบ
 
 ## ลำดับ Deploy
 
-1. สร้างฐาน**ใหม่ที่ว่าง** และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)
+1. สร้างฐาน**ใหม่ที่ว่าง** แยกจากฐานทดลองทุกฐาน และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)
 2. ตั้งตัวแปรตาม `deploy.env.example` ของสภาพแวดล้อมนั้น
 3. รัน migration จาก image รุ่นเดียวกันด้วยบัญชี `baai_migrator`:
    `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
@@ -91,7 +94,7 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 
 - ฟอนต์: ไม่มีไฟล์ฟอนต์ ใช้ฟอนต์ไทยของเครื่องผู้ใช้ (FC Rainbow ถูกถอดเพราะระบุ Non-commercial)
 - ภาพ: มาสคอต ไอคอน และภาพพื้นหลังมาจากชุดไฟล์ที่เจ้าของงานให้มา **ชุดไฟล์ไม่มีข้อความอนุญาตหรือสัญญาสิทธิ์** ต้องให้เจ้าของงานยืนยันก่อนใช้จริง
-- โค้ดของโหมดทดลองและ Google ยังอยู่ในซอร์ส แต่ server ที่ deploy เรียกไม่ได้: ไม่ส่ง `LOCAL_DEMO` ให้แอป รับเฉพาะ `entra` ตัด header ตัวตนจาก client และ `/demo-sources/*` ตอบ 404 (มีเทสต์ใน `tests/server.test.mjs`, `tests/uat.test.mjs`)
+- โค้ดของโหมดทดลองและ Google อยู่ในซอร์สสำหรับพัฒนา (`worker/modes-dev.js`, `ui/modes-dev.js`) แต่**ไม่อยู่ใน artifact ที่ deploy** และ server รับเฉพาะ `entra` ตัด header ตัวตนจาก client (มีเทสต์ใน `tests/uat-artifact.test.mjs`, `tests/server.test.mjs`, `tests/uat.test.mjs`) ที่มาของข้อมูลแต่ละหน้าอยู่ใน [uat-data-sources.md](uat-data-sources.md)
 
 ## ที่ซ้อมแล้วบนเครื่อง (4 ธ.ค. 2569)
 

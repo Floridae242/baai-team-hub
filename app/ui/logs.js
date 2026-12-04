@@ -104,6 +104,8 @@ function drawLogStatus() {
   button.textContent = `มี ${logView.waiting.length} เหตุการณ์ใหม่`;
 }
 
+const logEmpty = () => empty(logView.query.toString() ? 'ไม่พบเหตุการณ์ที่ตรงกับตัวกรอง' : 'ยังไม่มีเหตุการณ์');
+
 function drawLogs() {
   const live = document.getElementById('log-live');
   if (!live || !logView) return;
@@ -111,14 +113,14 @@ function drawLogs() {
   live.innerHTML = `<div class="log-bar"><p id="log-status" class="field-hint" aria-live="polite"></p>
       <div class="row-actions"><button type="button" class="btn secondary" data-log="pause" aria-pressed="${logView.paused}">${logView.paused ? 'ติดตามสดต่อ' : 'หยุดชั่วคราว'}</button>
       <button type="button" class="btn primary" id="log-new" data-log="show" hidden></button></div></div>` +
-    panel('เหตุการณ์ล่าสุด', `<div id="log-rows">${logView.items.map(logRow).join('') || empty('ไม่พบเหตุการณ์ที่ตรงกับตัวกรอง')}</div>
+    panel('เหตุการณ์ล่าสุด', `<div id="log-rows">${logView.items.map(logRow).join('') || logEmpty()}</div>
       ${logView.hasMore ? '<div class="section-body"><button type="button" class="btn secondary" data-log="older">โหลดรายการเก่ากว่า</button></div>' : ''}`, '', 'info');
   drawLogStatus();
 }
 
 function drawLogRows() {
   const rows = document.getElementById('log-rows');
-  if (rows) rows.innerHTML = logView.items.map(logRow).join('') || empty('ไม่พบเหตุการณ์ที่ตรงกับตัวกรอง');
+  if (rows) rows.innerHTML = logView.items.map(logRow).join('') || logEmpty();
   drawLogStatus();
 }
 

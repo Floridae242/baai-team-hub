@@ -93,8 +93,6 @@ h3 { font-size: 1.06rem; line-height: 1.7; }
 .crumb b { color: var(--ink); }
 .mobile-brand { display: none; }
 .toptools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 15px; }
-.demo-control { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); }
-.demo-control select { width: auto; min-width: 96px; }
 .content { width: min(var(--page-width), calc(100% - 56px)); margin-inline: auto; padding: 23px 0 42px; }
 .banner { display: inline-block; padding: 4px 10px; margin-bottom: 16px; border: 1px solid #e9d8af; border-radius: 7px; background: #fff8e7; color: #694c13; font-size: .79rem; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; margin-bottom: 23px; }
@@ -336,8 +334,6 @@ dialog::backdrop { background: #292242cc; }
   .nav.open .nav-extra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; position: absolute; bottom: 100%; left: 0; right: 0; max-height: 60dvh; overflow: auto; padding: 8px; background: #fff; border-top: 1px solid #d0c1e7; box-shadow: 0 -6px 18px rgb(27 18 42 / .18); }
   .nav .nav-extra a { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 8px; text-align: start; font-size: .86rem; }
   .topbar { min-height: 56px; padding: 6px 14px; gap: 4px 10px; }
-  .demo-control { font-size: .76rem; gap: 5px; }
-  .demo-control select { min-width: 80px; padding-inline: 6px; font-size: .87rem; }
   .content { width: calc(100% - 28px); padding: 15px 0 24px; }
   .heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
   .banner { margin-bottom: 10px; }

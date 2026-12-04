@@ -150,11 +150,11 @@ function siteForm(item = {}, detailsOnly = false) {
 }
 
 function memberForm(item = {}, detailsOnly = false) {
-  const google = state.auth === 'google';
+  const developer = memberSignInFields();
   formDialog(item.id ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิก',
-    google ? 'คนที่เพิ่มไว้จะเข้าสู่ระบบด้วยบัญชี Google อีเมลนี้ได้' : 'ใช้รหัสบัญชีจากระบบลงชื่อเข้าใช้ที่ผู้ดูแลยืนยันแล้ว',
+    developer?.note ?? 'ใช้รหัสบัญชีจากระบบลงชื่อเข้าใช้ที่ผู้ดูแลยืนยันแล้ว',
     (item.id ? hidden('member_id', item.id) + hidden('identity_subject', item.identity_subject) :
-      google ? field('google_email', 'อีเมล Google', '', { type: 'email', max: 240 }) :
+      developer?.input ??
       field('identity_subject', 'รหัสบัญชีผู้ใช้', '', { max: 250 })) +
     field('display_name', 'ชื่อสมาชิก', item.display_name, { max: 100 }) +
     (detailsOnly ? hidden('role', item.role) + `<input type="checkbox" name="active" hidden${item.active ? ' checked' : ''}>

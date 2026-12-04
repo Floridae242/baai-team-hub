@@ -129,9 +129,10 @@ function ctc(params) {
       <div class="row-actions">${managerTrash('site', selected.id, 'ลบไซต์')}</div>
     </div></div>` + (chosen ? '' : topicSpace('site', selected.id)) : '') +
     panel('รอบรายงานและประวัติ', (view ? '' : roundSummary(validMonth(params.get('due')) || today().slice(0, 7), siteId)) +
-      roundList(periods, periodRow, !state.sites.length ? `ยังไม่มีอัปเดตไซต์ ${canAddSite ? 'เริ่มจากกด “เพิ่มไซต์”' : 'ผู้ดูแลทีมจะเป็นคนเพิ่มไซต์'}` :
+      roundList(periods, periodRow, !state.sites.length ? `ยังไม่มีไซต์ในทีม ${canAddSite ? 'เริ่มจากกด “เพิ่มไซต์”' : 'ผู้ดูแลทีมจะเป็นคนเพิ่มไซต์'}` :
         !state.periods.length ? 'ยังไม่มีรอบรายงาน ผู้ดูแลเพิ่มได้ที่ “ตั้งค่าทีม”' :
           view === 'mine' ? 'ไม่มีรอบที่คุณต้องส่งในรายการนี้' : 'ไม่มีรอบรายงานที่ตรงกับตัวกรอง') +
+      (!state.sites.length && canAddSite ? `<div class="empty-action">${action('site', 'เพิ่มไซต์')}</div>` : '') +
       (view || params.get('due') ? '' : sitesWithoutRound(siteId))) +
     (selected ? '' : siteDirectory()) + workKnowledge('ctc', knowledgeSite);
 }

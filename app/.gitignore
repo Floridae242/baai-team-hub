@@ -1,4 +1,5 @@
 dist/
+dist-uat/
 site.tar.gz
 node_modules/
 .local/

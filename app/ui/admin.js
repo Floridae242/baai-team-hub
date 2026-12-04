@@ -127,11 +127,12 @@ async function admList(params, view) {
   const bulk = admData.bulk.length ? `<div class="adm-bulk row-actions"><span class="field-hint">ทำกับรายการที่ติ๊กเลือก:</span>
     ${admData.bulk.map((name) => admButton('bulk', admRowActions[name] + 'ที่เลือก', `data-name="${name}"`)).join('')}</div>` : '';
   const exportButton = isAdminRole() && admExportable.includes(view) ? admButton('export', 'ส่งออก CSV', `data-section="${view}"`) : '';
+  const filtered = [...params.keys()].some((key) => key !== 'view');
   return admResultBox(view) + `<form class="adm-filters" data-adm-form="filter" role="search">
     <div class="formgroup"><label for="adm-list-q">ค้นหา</label><input id="adm-list-q" name="q" type="search" maxlength="120" value="${esc(params.get('q') || '')}"></div>
     ${filters}<button type="submit" class="btn secondary">ค้นหา</button>
-    ${[...params.keys()].some((key) => key !== 'view') ? textLink(admLink(view), 'ล้างตัวกรอง') : ''}</form>` +
-    panel(`${admViews[view][0]} · ${admData.total} รายการ`, bulk + (admData.rows.map((row) => admRow(row, admData.bulk.length)).join('') || empty('ไม่พบรายการที่ตรงกับตัวกรอง')),
+    ${filtered ? textLink(admLink(view), 'ล้างตัวกรอง') : ''}</form>` +
+    panel(`${admViews[view][0]} · ${admData.total} รายการ`, bulk + (admData.rows.map((row) => admRow(row, admData.bulk.length)).join('') || empty(filtered ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการ')),
       `<div class="row-actions">${admHead[view]?.() ?? ''}${exportButton}</div>`, admViews[view][1]);
 }
 

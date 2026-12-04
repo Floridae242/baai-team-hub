@@ -295,9 +295,8 @@ function knowledgeOriginalLinks(links) {
   if (!entries.length) return '';
   return `<section class="knowledge-detail-section"><h2>ลิงก์ต้นฉบับ</h2>
     <ul class="knowledge-originals">${entries.map((url, index) => {
-      const demoSource = state.demo && url === 'https://example.com/baai/aar-power-bi';
-      const label = demoSource ? 'เอกสารต้นฉบับตัวอย่าง' : new URL(url).hostname;
-      return `<li><a href="${esc(demoSource ? '/demo-sources/aar-power-bi' : url)}" target="_blank" rel="noopener noreferrer">${icon('external-link')}
+      const { href, label } = originalSource(url);
+      return `<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${icon('external-link')}
         <span>เปิดเอกสารต้นฉบับ${entries.length > 1 ? ` ${index + 1}` : ''}<small>${esc(label)} · เปิดในแท็บใหม่</small></span>
       </a></li>`;
     }).join('')}</ul></section>`;

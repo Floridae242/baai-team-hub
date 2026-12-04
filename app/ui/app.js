@@ -191,22 +191,18 @@ function render(focus = false) {
     <div class="toptools">${!isSettings && (page === 'overview' || viewPageNames.includes(page)) && page !== 'calendar' ?
       `<button type="button" class="btn secondary view-open" data-action="view-settings">${icon('filter')}<span>ปรับมุมมอง</span></button>` : ''}
     ${isManager() && page !== 'admin' ? buttonLink(link('admin'), 'Admin Center', 'secondary', 'settings') : ''}
-    ${state.demo ? '<div class="demo-control"><label for="demo-role">บัญชีทดลอง</label><select id="demo-role"></select></div>' : ''}
+    ${developerControls()}
     ${state.employee ? `<div class="employee-badge">${icon('profile')}<span>
       <strong>${esc(state.employee.name || state.user.display_name)}</strong>
       ${state.employee.employeeGroupName || state.employee.employeeGroup ? `<small>${esc(state.employee.employeeGroupName || state.employee.employeeGroup)}</small>` : ''}
     </span></div>` : ''}
     ${state.cm_enabled ? action('my-cm', 'สถิติ CM ของฉัน') : ''}
     ${['entra', 'google'].includes(state.auth) ? action('logout', 'ออกจากระบบ') : ''}</div></header>
-    <div class="content">${state.demo ? `<div class="banner">${icon('info')}ข้อมูลทดลอง · ใช้สำหรับลองระบบ</div>` : ''}${view}
+    <div class="content">${developerBanner()}${view}
       ${page === 'report' ? '' : `<p class="page-foot">${textLink(link('report', { from: page }), 'พบปัญหาในหน้านี้? แจ้งปัญหา')}</p>`}</div>
   </main></div>`;
   document.title = (isSettings ? 'ตั้งค่าทีม' : allPages.find(([id]) => id === page)[2]) + ' · BAAI Team Hub';
-  if (state.demo) {
-    document.getElementById('demo-role').innerHTML = options([
-      ['member', 'สมาชิก'], ['lead', 'หัวหน้าทีม'], ['admin', 'ผู้ดูแล'], ['colleague', 'สมาชิกคนที่ 2'],
-    ], { 'demo-lead': 'lead', 'demo-admin': 'admin', 'demo-colleague': 'colleague' }[state.user.id] || 'member');
-  }
+  fillDeveloperControls();
   applySearch();
   if (focus) app.querySelector('h1')?.focus();
   restoreFocus();
@@ -503,31 +499,13 @@ document.addEventListener('click', (event) => {
   else if (name === 'close') closeDialog();
   else if (name === 'knowledge-preview-back' && !saving) switchKnowledgePreview(button.form, false);
   else if (name === 'retry') void refresh(true);
-  else if (name === 'demo-admin') {
-    button.disabled = true;
-    void request('/__demo', { role: 'admin' }).then(() => refresh(true)).catch((error) => {
-      button.disabled = false;
-      showNotice(error.message, true);
-    });
-  }
   else if (name === 'render') render();
   else if (forms[name]) forms[name](id);
 });
 
 document.addEventListener('change', async (event) => {
   const control = event.target;
-  if (control.id === 'demo-role') {
-    const previous = route();
-    control.disabled = true;
-    try {
-      await request('/__demo', { role: control.value });
-      if (!await refresh()) return;
-      if (previous.params.has('settings') && !isManager()) location.hash = '#overview';
-    } catch (error) {
-      render();
-      showNotice(error.message, true);
-    }
-  } else if (control.dataset.filter) {
+  if (control.dataset.filter) {
     const { page, params } = route();
     params.delete('id');
     if (control.value) params.set(control.dataset.filter, control.value);

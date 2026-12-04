@@ -78,7 +78,7 @@ test('an empty team shows no demo controls, sample names or invented numbers for
       assert.equal(await page.locator('#demo-role').count(), 0);
     }
   }
-  for (const [hash, message] of [['#skills', 'ยังไม่มีหัวข้อทักษะ'], ['#ctc', 'ยังไม่มีอัปเดตไซต์'], ['#community', 'ยังไม่มีกระทู้']]) {
+  for (const [hash, message] of [['#skills', 'ยังไม่มีหัวข้อทักษะ'], ['#ctc', 'ยังไม่มีไซต์ในทีม'], ['#community', 'ยังไม่มีกระทู้']]) {
     await go(hash);
     await page.getByRole('main').getByText(message).first().waitFor();
   }
@@ -86,6 +86,35 @@ test('an empty team shows no demo controls, sample names or invented numbers for
   await page.getByText('ยังไม่มีอัปเดตไซต์').waitFor();
   await page.getByRole('button', { name: 'ตั้งกระทู้แรก' }).waitFor();
   await page.getByRole('button', { name: 'เสนอทักษะแรก' }).waitFor();
+});
+
+test('an empty team says nothing is there yet, not that a filter hid it, and offers the first step', async (t) => {
+  const { page, go } = await open(t, 1440, 900, {}, empty);
+  const main = page.getByRole('main');
+  const loaded = () => page.waitForFunction(() => !document.querySelector('main [role="status"]')?.textContent.startsWith('กำลัง'));
+  await asRole(page, 'member');
+  await go('#ctc');
+  await main.locator('.empty-action').getByRole('button', { name: 'เพิ่มไซต์' }).waitFor();
+  for (const role of ['lead', 'admin']) {
+    await asRole(page, role);
+    for (const view of ['sites', 'periods', 'proposals', 'skills', 'requests', 'knowledge', 'community', 'files']) {
+      await go('#admin?view=' + view);
+      await main.getByText('ยังไม่มีรายการ', { exact: true }).waitFor();
+      assert.equal(await main.getByText('ตรงกับตัวกรอง').count(), 0, `${role} ${view}`);
+    }
+    await go('#admin?view=sites&q=zzz');
+    await main.getByText('ไม่พบรายการที่ตรงกับตัวกรอง').waitFor();
+    for (const hash of ['#admin', '#trash']) {
+      await go(hash);
+      await loaded();
+      assert.doesNotMatch(await page.locator('body').textContent(), /ข้อมูลทดลอง|บัญชีทดลอง|มินตรา|Atlas|Sora Operations|Lumen/, `${role} ${hash}`);
+    }
+    await main.getByText('ไม่มีรายการในถังขยะ').waitFor();
+  }
+  await go('#admin?view=logs');
+  await main.getByText('ยังไม่มีเหตุการณ์', { exact: true }).waitFor();
+  await go('#admin?view=logs&q=zzz');
+  await main.getByText('ไม่พบเหตุการณ์ที่ตรงกับตัวกรอง').waitFor();
 });
 
 for (const [width, height] of [[320, 640], [390, 844], [1440, 900]]) {

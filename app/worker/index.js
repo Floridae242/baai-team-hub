@@ -189,9 +189,8 @@ async function handle(request, env) {
           return respond({ ok: false }, 503);
         }
       }
-      if (env.LOCAL_DEMO === true && url.pathname === '/demo-sources/aar-power-bi') {
-        return asset(DEMO_AAR, 'text/html');
-      }
+      const page = developerPage(url, env);
+      if (page) return page;
       if (url.pathname === '/' || url.pathname === '/login') return asset(HTML, 'text/html');
       if (url.pathname === '/assets/team-hub.css') return asset(CSS, 'text/css');
       if (url.pathname === '/assets/team-hub.js') return asset(JS, 'text/javascript');
@@ -230,8 +229,7 @@ async function handle(request, env) {
       if (!env.DB) fail(503, 'ยังไม่เชื่อมต่อฐานข้อมูล');
       const slug = env.TEAM_SLUG || 'baai';
       const configured = env.BAAI_BOOTSTRAP_ADMIN_SUBJECT;
-      // Google subjects are lower-cased at sign-in; accept the address however it was typed.
-      const adminSubject = /^google:/i.test(configured) ? configured.toLowerCase() : configured;
+      const adminSubject = bootstrapSubject(configured);
       const bootstrapAllowed = () => mayBootstrap(env.DB, slug, subject, adminSubject);
       if (url.pathname === '/api/bootstrap' && request.method === 'POST') {
         if (request.headers.get('origin') !== url.origin || !await bootstrapAllowed()) forbidden();
@@ -245,7 +243,7 @@ async function handle(request, env) {
         return respond({
           error: withReference(revoked ? 'สิทธิ์เข้าใช้ทีม BAAI ของคุณถูกปิดแล้ว' : 'ยังไม่ได้เพิ่มคุณเข้าในทีม BAAI', requestId),
           access: revoked ? 'revoked' : 'not_member', support,
-          ...(request.method === 'GET' && url.pathname === '/api/state' ? { identity_subject: subject, can_bootstrap: await bootstrapAllowed(), demo: mode === 'demo', auth: mode } : {}),
+          ...(request.method === 'GET' && url.pathname === '/api/state' ? { identity_subject: subject, can_bootstrap: await bootstrapAllowed(), demo: isDemoMode(mode), auth: mode } : {}),
         }, 403);
       }
       context.user = user;
@@ -253,7 +251,7 @@ async function handle(request, env) {
       const now = new Date().toISOString();
       const file = url.pathname.match(/^\/api\/files\/([^/]+)$/);
       if (request.method === 'GET' && file) return await serveFile(env.DB, user, file[1]);
-      if (request.method === 'GET') return respond(await readRoute(url, env.DB, user, now, mode === 'demo', mode, employee, env));
+      if (request.method === 'GET') return respond(await readRoute(url, env.DB, user, now, isDemoMode(mode), mode, employee, env));
       if (request.method !== 'POST') fail(405, 'วิธีส่งคำขอไม่รองรับ');
       if (request.headers.get('origin') !== url.origin) fail(403, 'คำขอต้องมาจากเว็บไซต์นี้');
       // Only the Azure server supplies a limiter; demo mode and tests run without one.

@@ -8,13 +8,6 @@ const flowSeconds = 600;
 const sessionSeconds = 4 * 60 * 60;
 const remoteKeys = new Map();
 
-function authMode(env) {
-  if (env.LOCAL_DEMO === true) return 'demo';
-  const mode = env.BAAI_AUTH_MODE || 'entra';
-  if (mode !== 'entra' && mode !== 'sites' && mode !== 'google') fail(503, 'การตั้งค่าระบบลงชื่อเข้าใช้ไม่ถูกต้อง');
-  return mode;
-}
-
 function entraConfig(env, origin) {
   const { ENTRA_TENANT_ID: tenant, ENTRA_CLIENT_ID: clientId, ENTRA_CLIENT_SECRET: clientSecret,
     BAAI_PUBLIC_ORIGIN: publicOrigin, BAAI_SESSION_SECRET: secret } = env;
@@ -141,16 +134,18 @@ async function finishEntra(request, url, config, env) {
   }
 }
 
+function entraProvider(url, env) {
+  const config = entraConfig(env, url.origin);
+  return { config, begin: (next) => beginEntra(config, next), finish: (request) => finishEntra(request, url, config, env) };
+}
+
 async function authRoute(request, url, env) {
-  const mode = authMode(env);
-  if (mode !== 'entra' && mode !== 'google') notFound();
-  const google = mode === 'google';
-  const config = google ? googleConfig(env, url.origin) : entraConfig(env, url.origin);
+  const { config, begin, finish } = signInProviderFor(authMode(env), url, env);
   if (url.pathname === '/auth/login' && request.method === 'GET') {
-    return (google ? beginGoogle : beginEntra)(config, url.searchParams.get('next'));
+    return begin(url.searchParams.get('next'));
   }
   if (url.pathname === '/auth/callback' && request.method === 'GET') {
-    return google ? finishGoogle(request, url, config) : finishEntra(request, url, config, env);
+    return finish(request);
   }
   if (url.pathname === '/auth/logout' && request.method === 'POST') {
     if (request.headers.get('origin') !== config.origin) forbidden();
@@ -181,12 +176,8 @@ async function signInRoute(request, url, env) {
 
 async function requestIdentity(request, url, env) {
   const mode = authMode(env);
-  if (mode === 'google') {
-    return { mode, subject: await googleSubject(request, googleConfig(env, url.origin)), signInPath: '/auth/login' };
-  }
-  if (mode !== 'entra') {
-    return { mode, subject: request.headers.get('oai-authenticated-user-id'), signInPath: '/signin-with-chatgpt?return_to=%2F' };
-  }
+  const developer = await developerIdentity(mode, request, url, env);
+  if (developer) return developer;
   const config = entraConfig(env, url.origin);
   const session = await openAuth(request, config, sessionCookie, 'session', sessionSeconds);
   const subject = session?.tid === config.tenantId && typeof session.oid === 'string' && uuidPattern.test(session.oid)
