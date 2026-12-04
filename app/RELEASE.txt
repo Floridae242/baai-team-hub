@@ -3,7 +3,7 @@ Prepared: 2026-12-04 (Asia/Bangkok)
 Checked on a developer machine only. Not deployed. Not tested with real Entra, SAP or Azure.
 Not ready for team use until real ZyGen accounts have been tested on an approved UAT.
 
-Branch: feat/trash-roles-logs (not pushed or merged)
+Branch: feat/trash-roles-logs (pushed to GitHub 2026-12-04; not merged, no pull request)
 Application sources: commit b424445. PACKAGE_COMMIT.txt in the package names the commit it was cut from
   (later commits change documents and test scripts only).
 Build ID (shown by the app as its version): 57954283ecb2
