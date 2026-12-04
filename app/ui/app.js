@@ -353,6 +353,15 @@ function closeDialog() {
   modal.close();
 }
 
+async function withSettings(openForm) {
+  try {
+    config = await request('/api/settings');
+    openForm();
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+}
+
 const forms = {
   topic: topicForm,
   reply: replyForm,
@@ -369,8 +378,9 @@ const forms = {
   'comment-edit': commentEditForm,
   'comment-delete': commentDeleteForm,
   site: (id) => siteForm(state.sites.find((site) => site.id === id), Boolean(id)),
-  member: (id) => memberForm(config.members.find((m) => m.id === id), Boolean(id)),
-  assign: (id) => assignmentForm(state.sites.find((site) => site.id === id)),
+  // Both forms need the team settings, which other screens may not have loaded.
+  member: (id) => withSettings(() => memberForm(config.members.find((m) => m.id === id), Boolean(id))),
+  assign: (id) => withSettings(() => assignmentForm(state.sites.find((site) => site.id === id))),
   period: (id) => periodForm(state.periods.find((p) => p.id === id)),
   'next-period': nextPeriodForm,
   event: eventDialog,

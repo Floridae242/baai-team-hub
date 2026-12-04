@@ -195,3 +195,24 @@ test('every edit button opens a filled form', async (t) => {
     await dialog.waitFor({ state: 'hidden' });
   }
 });
+
+// Straight from the Admin Center, without ever opening team settings.
+test('on an empty team the admin adds the first member from the Admin Center, and it is still there after a reload', async (t) => {
+  const { page, go } = await open(t, 1440, 900, {}, { empty: true });
+  await post(page, '/__demo', { role: 'admin' });
+  await page.reload();
+  await heading(page, 'ภาพรวมทีม').waitFor();
+  const dialog = page.getByRole('dialog');
+  await go('#admin', 'Admin Center');
+  await loaded(page);
+  await page.getByRole('main').getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+  await dialog.getByLabel('รหัสบัญชีผู้ใช้').fill('entra:first-tenant:first-member');
+  await dialog.getByLabel('ชื่อสมาชิก').fill('สมาชิกคนแรก');
+  await dialog.getByRole('button', { name: 'บันทึก' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.reload();
+  await go('#admin?view=members');
+  await page.getByRole('main').getByText('สมาชิกคนแรก').first().waitFor();
+  await page.getByRole('main').getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+  await dialog.getByLabel('รหัสบัญชีผู้ใช้').waitFor();
+});

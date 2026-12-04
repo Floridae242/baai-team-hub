@@ -193,6 +193,26 @@ test('Entra authentication binds redeemed codes to the tenant, flow, account, an
     Date.now = realNow;
   }
 
+  // Admin Center permissions follow the team role of the signed-in account.
+  const signInAs = async (userId, oid) => {
+    await db.prepare('UPDATE users SET identity_subject=? WHERE id=?').bind(`entra:${tenant}:${oid}`, userId).run();
+    const roleFlow = await begin();
+    await token(roleFlow, { oid });
+    return cookie(await complete(roleFlow), '__Host-baai-session');
+  };
+  const roles = {
+    member: session,
+    lead: await signInAs('demo-lead', 'cc000000-1234-4567-8910-666666666666'),
+    admin: await signInAs('demo-admin', 'cc000000-1234-4567-8910-777777777777'),
+  };
+  for (const [path, expected] of [
+    ['/api/admin/list?section=sites', { member: 403, lead: 200, admin: 200 }],
+    ['/api/admin/logs', { member: 403, lead: 403, admin: 200 }],
+  ]) {
+    for (const [role, status] of Object.entries(expected)) {
+      assert.equal((await app(path, { headers: { Cookie: roles[role] } })).status, status, `${role} ${path}`);
+    }
+  }
   assert.equal((await app('/auth/logout', { method: 'POST', headers: { Cookie: session } })).status, 403);
   const logout = await app('/auth/logout', { method: 'POST', headers: { Cookie: session, Origin: origin } });
   assert.equal(logout.status, 200);
