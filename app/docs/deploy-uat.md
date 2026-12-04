@@ -12,7 +12,7 @@
 | 3 | Entra app registration แบบ single tenant: tenant ID, client ID, client secret, Web redirect `https://<hostname>/auth/callback`, กลุ่มที่ assign และ Conditional Access | IT |
 | 4 | คีย์ ZG SAP Sync Hub ที่ออกใหม่ scope `employee:basic` | เจ้าของข้อมูล SAP |
 | 5 | ยืนยันที่อยู่ SAP Sync Hub ของ UAT ตอนนี้เขียนคงที่ใน `worker/hub.js` เป็น `https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net` ถ้า UAT ใช้ที่อื่นต้องแก้โค้ดและ build ใหม่ | เจ้าของ SAP Sync Hub |
-| 6 | รหัสบัญชีผู้ดูแลคนแรก และรายชื่อสมาชิกนำร่องพร้อมบทบาท | Team Lead |
+| 6 | รหัสบัญชีผู้ดูแลคนแรก รายชื่อสมาชิกนำร่องพร้อมบทบาท และบัญชีผู้ทดสอบที่ครบทั้งผู้ดูแล หัวหน้าทีม และสมาชิก | Team Lead |
 | 7 | ช่องทางรับแจ้งปัญหา (`BAAI_SUPPORT_CONTACT`) | Team Lead |
 | 8 | นโยบายสแกนมัลแวร์และการเก็บไฟล์ ก่อนเปิด `BAAI_FILE_UPLOADS=on` | IT Security |
 | 9 | อนุมัติให้แสดงอีเมลงานในโปรไฟล์หรือไม่ (รุ่นนี้ไม่แสดง) | เจ้าของข้อมูล |
@@ -65,6 +65,8 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 | SAP Sync Hub ติดต่อไม่ได้ | “เชื่อมต่อระบบข้อมูลพนักงานไม่ได้” และปุ่มลองใหม่ |
 | บัญชีนอก tenant / ไม่ได้ assign | Entra ปฏิเสธ หรือ Hub กลับหน้าเข้าสู่ระบบ |
 | บันทึกจริง | อัปเดต CTC, ผล POC และโปรไฟล์ ยังอยู่หลังโหลดใหม่และหลัง restart |
+| เพิ่มรายการข้ามหน้า | ไซต์และรอบที่เพิ่ม ปรากฏตรงกันใน CTC, ปฏิทิน และ “งานของฉัน” ของผู้รับผิดชอบ |
+| สิทธิ์ข้ามบทบาท | สมาชิกเปิด Admin Center ไม่ได้ หัวหน้าทีมจัดการเนื้อหาได้แต่เพิ่มสมาชิกหรือส่งออกไม่ได้ ผู้ดูแลทำได้ครบ |
 | มือถือจริง | ทัวร์ “สอนฉันทำ” ใช้ได้บน iOS Safari และ Android Chrome |
 
 ## สำรอง กู้คืน และย้อนรุ่น
@@ -99,5 +101,6 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 ## ที่ซ้อมแล้วบนเครื่อง (4 ธ.ค. 2569)
 
 Docker 28.4.0, image `linux/amd64`, PostgreSQL 18 ชั่วคราวบน `127.0.0.1` ด้วยบัญชี `baai_migrator`/`baai_app` (ไม่ใช้รหัสผ่านและไม่ใช้ TLS):
-migration บนฐานว่างและรันซ้ำ · แอปเริ่มได้ health 200, `/api/state` 401, หน้า demo 404, `/auth/login` พาไป Entra ด้วย callback ถูกรูปแบบ · `pg_dump` → ลบข้อมูล → `pg_restore` ลงฐานใหม่ จำนวนแถวกลับมาครบและแอปต่อได้ · migration ปฏิเสธฐานที่มีบัญชีทดลอง
+migration `001`–`007` บนฐานว่างและรันซ้ำ (ได้ทีม 1 แถว ไม่มีสมาชิก ไซต์ หรือโพสต์) · image ไม่มีเทสต์ ซอร์สหน้าเว็บ หรือ seed ตัวตรวจ artifact ใน image ผ่าน · แอปเริ่มได้ health 200, `/api/state` 401 แม้ส่ง header ตัวตนทดลอง, `/__demo` และหน้า demo 404, `/auth/login` พาไป Entra ด้วย callback ถูกรูปแบบ · `BAAI_AUTH_MODE=sites` หรือ `google` แอปไม่ยอมเริ่ม และ `LOCAL_DEMO=true` ไม่มีผล · migration ปฏิเสธฐานที่มีบัญชีทดลอง
+การสำรองและกู้คืน (`pg_dump`/`pg_restore`) ซ้อมไว้กับรุ่นก่อน (migration `001`–`004`) **ยังไม่ได้ซ้อมซ้ำกับรุ่นนี้**
 **ยังไม่ได้ซ้อม:** TLS กับ Azure, point-in-time restore, การย้อน image บนระบบจริง, การย้อน migration 004
