@@ -156,6 +156,18 @@ const markDeleted = (tx, user, now, type, id, reason) => tx.prepare(
   `UPDATE ${trashTypes[type].table}_all SET deleted_at=?,deleted_by=?,deleted_role=?,deleted_reason=? WHERE team_id=? AND id=? AND deleted_at IS NULL`)
   .bind(now, user.id, user.role, reason, user.team_id, id).run();
 
+// Managers read the history, so names of drafts, portfolio cards and what hangs on them never go into it.
+async function historyTitle(db, user, type, row) {
+  if (type === 'card') return undefined;
+  if (type === 'knowledge') return row.status === 'draft' ? undefined : row.trash_title;
+  if (type === 'attachment') {
+    const [targetType, targetId] = trashParent(type, row);
+    const target = await trashRow(db, user, targetType, targetId);
+    return target && await historyTitle(db, user, targetType, target) !== undefined ? row.trash_title : undefined;
+  }
+  return row.trash_title;
+}
+
 // A repeat or a simultaneous second delete changes nothing and writes no second history row.
 async function deleteItem(db, user, now, body) {
   const type = trashType(body.type);
@@ -182,7 +194,7 @@ async function deleteItem(db, user, now, body) {
     // The featured slot is unique per person, so a deleted card gives it up.
     if (type === 'card') await tx.prepare('UPDATE portfolio_cards_all SET featured=0 WHERE team_id=? AND id=?').bind(user.team_id, id).run();
     await markDeleted(tx, user, now, type, id, reason);
-    await auditEvent(tx, user, now, 'trash.delete', id, { type: trashTypes[type].label, title: row.trash_title, reason, role: user.role, effects: lines.join(' · ') || '-' });
+    await auditEvent(tx, user, now, 'trash.delete', id, { type: trashTypes[type].label, title: await historyTitle(tx, user, type, row), reason, role: user.role, effects: lines.join(' · ') || '-' });
     return { id };
   });
 }
@@ -221,7 +233,7 @@ async function restoreItem(db, user, now, body) {
     if (blocker) fail(409, blocker);
     await tx.prepare(`UPDATE ${trashTypes[type].table}_all SET deleted_at=NULL,deleted_by=NULL,deleted_role=NULL,deleted_reason=NULL WHERE team_id=? AND id=?`)
       .bind(user.team_id, id).run();
-    await auditEvent(tx, user, now, 'trash.restore', id, { type: trashTypes[type].label, title: row.trash_title, role: user.role });
+    await auditEvent(tx, user, now, 'trash.restore', id, { type: trashTypes[type].label, title: await historyTitle(tx, user, type, row), role: user.role });
     return { id };
   });
 }

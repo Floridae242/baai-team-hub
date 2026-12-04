@@ -263,3 +263,22 @@ test('every view shows all columns of its table', async (t) => {
     assert.deepEqual(await columns(table.slice(0, -4)), await columns(table), table);
   }
 });
+
+test('the history never shows the name of a draft or a portfolio card', async (t) => {
+  const { req, ok, remove, restore, rows } = await setup(t);
+  const draft = (await ok('knowledge', 'demo-member', { title: 'ชื่อร่างลับ', type: 'insight', status: 'draft' })).id;
+  await ok('attachments/knowledge/' + draft, 'demo-member', { items: [{ kind: 'link', url: 'https://example.com/a', label: 'ลิงก์ร่างลับ' }], expected: [] });
+  const shown = (await ok('attachments/knowledge/' + draft, 'demo-member')).items;
+  await ok('attachments/knowledge/' + draft, 'demo-member', { items: [], expected: shown.map((item) => item.id) });
+  assert.equal((await remove('demo-member', 'knowledge', draft, '')).status, 200);
+  assert.equal((await restore('demo-member', 'knowledge', draft)).status, 200);
+  const card = (await ok('portfolio-cards', 'demo-member', { type: 'project', title: 'การ์ดลับ', evidence: [{ kind: 'link', url: 'https://example.com/b', label: 'ลิงก์การ์ดลับ' }] })).id;
+  assert.equal((await req(`portfolio-cards/${card}/delete`, 'demo-member', {})).status, 200);
+  assert.equal((await restore('demo-member', 'card', card)).status, 200);
+  const stored = JSON.stringify(await rows('SELECT details FROM audit_events'));
+  const screen = JSON.stringify(await ok('admin/audit', 'demo-admin'));
+  for (const secret of ['ชื่อร่างลับ', 'ลิงก์ร่างลับ', 'การ์ดลับ', 'ลิงก์การ์ดลับ', 'example.com']) {
+    assert.ok(!stored.includes(secret), 'stored ' + secret);
+    assert.ok(!screen.includes(secret), 'shown ' + secret);
+  }
+});

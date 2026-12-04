@@ -110,9 +110,11 @@ async function replaceEvidence(tx, user, now, kind, targetId, items) {
   // What was taken off goes to the trash; what stays is rewritten in its new order.
   const shown = await all(tx, `SELECT id,kind,file_id,url,post_id,label FROM attachments
     WHERE team_id=? AND target_kind=? AND target_id=? AND NOT (${unseen})`, team, kind, targetId, user.id);
+  const named = kind !== 'card' && !(kind === 'knowledge' &&
+    await first(tx, "SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status='draft'", team, targetId));
   for (const row of shown.filter((item) => !kept.has(keyOf(item)))) {
     await markDeleted(tx, user, now, 'attachment', row.id, null);
-    await auditEvent(tx, user, now, 'trash.delete', row.id, { type: trashTypes.attachment.label, title: row.label || row.url || 'ไฟล์แนบ', role: user.role });
+    await auditEvent(tx, user, now, 'trash.delete', row.id, { type: trashTypes.attachment.label, title: named ? row.label || 'ไฟล์หรือลิงก์แนบ' : undefined, role: user.role });
   }
   await tx.prepare(`DELETE FROM attachments WHERE team_id=? AND target_kind=? AND target_id=? AND NOT (${unseen})`)
     .bind(team, kind, targetId, user.id).run();

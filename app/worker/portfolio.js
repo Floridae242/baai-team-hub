@@ -179,10 +179,9 @@ async function deleteCard(db, user, now, id) {
   return db.transaction(async (tx) => {
     await requireActor(tx, user);
     if (!await mayEdit(tx, user, 'card', id)) notFound();
-    const card = await first(tx, 'SELECT title FROM portfolio_cards WHERE team_id=? AND id=?', user.team_id, id);
     await tx.prepare('UPDATE portfolio_cards SET featured=0 WHERE team_id=? AND user_id=? AND id=?').bind(user.team_id, user.id, id).run();
     await markDeleted(tx, user, now, 'card', id, null);
-    await auditEvent(tx, user, now, 'trash.delete', id, { type: trashTypes.card.label, title: card.title, role: user.role });
+    await auditEvent(tx, user, now, 'trash.delete', id, { type: trashTypes.card.label, role: user.role });
     return { id };
   });
 }
