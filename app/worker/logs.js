@@ -117,8 +117,8 @@ function eventView(row, names, detailed) {
   };
 }
 
-// This team's events and the server's own. Another team's rows are never selected.
-const ownEvents = '(e.team_id=? OR e.team_id IS NULL OR e.module IN (\'app\',\'database\',\'job\'))';
+// This team's events and the server's own (no team). Another team's rows are never selected.
+const ownEvents = '(e.team_id=? OR e.team_id IS NULL)';
 const noteCount = '(SELECT count(*) FROM admin_notes n WHERE n.event_id=e.id AND n.team_id=?) AS notes';
 const eventPage = 50;
 

@@ -216,3 +216,17 @@ test('an event names and links the record it touched, only while the admin may o
   await db.exec("UPDATE sites_all SET deleted_at='2026-01-01T00:00:00.000Z', deleted_by='demo-admin', deleted_role='admin' WHERE id='atlas'");
   assert.equal((await ok('admin/logs/event?id=' + event.id)).event.target, null);
 });
+
+test('a server job tagged with one team is not shown to another team', async (t) => {
+  const { db, ok } = await setup(t);
+  const add = (team, jobId) => db.prepare(`INSERT INTO system_events(at,last_at,team_id,environment,version,module,level,code,outcome,job_id)
+    SELECT ?,?,id,'x','x','job','info','FILE_CLEANUP_SUCCEEDED','success',? FROM teams WHERE slug=?`)
+    .bind(new Date().toISOString(), new Date().toISOString(), jobId, team).run();
+  await add('baai', 'job-baai');
+  await add('other', 'job-other');
+  for (const [who, mine, theirs] of [['demo-admin', 'job-baai', 'job-other'], ['other-admin', 'job-other', 'job-baai']]) {
+    const seen = JSON.stringify([await ok('admin/logs', who), await ok('admin/logs/summary', who)]);
+    assert.ok(seen.includes(mine), `${who} ${mine}`);
+    assert.ok(!seen.includes(theirs), `${who} ${theirs}`);
+  }
+});

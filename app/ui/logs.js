@@ -47,7 +47,8 @@ async function admLogs(params) {
 // Called once the page frame is on screen.
 function showLogs() {
   drawLogs();
-  scheduleLogs();
+  // Rows kept from an earlier visit catch up at once.
+  void pollLogs().then(scheduleLogs);
 }
 
 function logOverview(summary) {

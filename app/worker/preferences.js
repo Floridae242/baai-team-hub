@@ -123,7 +123,8 @@ async function shiftDeadlines(db, user, now, body) {
     if (!target) notFound();
     const open = await all(tx, `SELECT p.id,p.starts_on,p.due_at FROM reporting_periods p
       WHERE p.team_id=? AND p.site_id=? AND p.waived=0
-        AND NOT EXISTS (SELECT 1 FROM site_updates u WHERE u.team_id=p.team_id AND u.period_id=p.id)`, user.team_id, target.site_id);
+        AND NOT EXISTS (SELECT 1 FROM site_updates u WHERE u.team_id=p.team_id AND u.period_id=p.id)
+      ORDER BY p.starts_on,p.id`, user.team_id, target.site_id);
     const affected = open.filter((row) => scope === 'all' || (scope === 'one' ? row.id === periodId : row.starts_on >= target.starts_on));
     if (!affected.length) fail(409, 'ไม่มีรอบที่ยังไม่ส่งให้เลื่อน');
     if (affected.map((row) => row.id).sort().join() !== expected) conflict();

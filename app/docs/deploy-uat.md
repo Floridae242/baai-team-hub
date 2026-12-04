@@ -17,6 +17,7 @@
 | 8 | นโยบายสแกนมัลแวร์และการเก็บไฟล์ ก่อนเปิด `BAAI_FILE_UPLOADS=on` | IT Security |
 | 9 | อนุมัติให้แสดงอีเมลงานในโปรไฟล์หรือไม่ (รุ่นนี้ไม่แสดง) | เจ้าของข้อมูล |
 | 10 | ยืนยันสิทธิ์ใช้ภาพมาสคอต ไอคอน และภาพพื้นหลังที่บันเดิล | เจ้าของงาน |
+| 11 | ระบบเก็บ Log ที่อนุมัติ (`BAAI_LOG_DESTINATION`) อายุเก็บเหตุการณ์ (`BAAI_LOG_RETENTION_DAYS`) และบัญชีที่ดูรายละเอียดเหตุการณ์เซิร์ฟเวอร์ (`BAAI_LOG_VIEWER_SUBJECTS`) ดู [คู่มือบันทึก](admin-logs.md#ค่าที่-devsecops-ต้องตั้ง) | DevSecOps / เจ้าของข้อมูล |
 
 ## Runtime และ image
 
@@ -36,7 +37,7 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 1. สร้างฐาน**ใหม่ที่ว่าง** และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)
 2. ตั้งตัวแปรตาม `deploy.env.example` ของสภาพแวดล้อมนั้น
 3. รัน migration จาก image รุ่นเดียวกันด้วยบัญชี `baai_migrator`:
-   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql` (ฐานที่ติดตั้งรุ่น 4 ธ.ค. ไว้แล้วจะขึ้นเฉพาะ `005_admin_center.sql` สำรองฐานก่อนอัปเกรด)
+   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
    รันซ้ำขึ้น `Database is up to date` ถ้าฐานมีบัญชีทดลอง (`demo-…`) คำสั่งจะหยุดด้วย `This database holds demo data`
 4. เปิด image เดียวกันเป็นแอปด้วยบัญชี `baai_app` แล้วตรวจ `GET /api/health`
 5. จากเครื่องที่เข้าถึง UAT ได้ รัน `npm run verify:production` โดยกำหนด `BAAI_PUBLIC_ORIGIN`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`
@@ -69,13 +70,13 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 | --- | --- | --- |
 | สำรอง | เปิด automated backup และ point-in-time restore ของ Azure Database for PostgreSQL กำหนดระยะเก็บ จดเวลาก่อนรัน migration ทุกครั้ง ไฟล์แนบ (ถ้าเปิด) อยู่ในฐานเดียวกัน | DevSecOps |
 | กู้คืน | หยุดแอป → กู้ไป server หรือฐานใหม่ → ตรวจจำนวนแถว → ชี้ `DATABASE_URL` ของแอปไปฐานใหม่ → health → ลงชื่อเข้าใช้ | DevSecOps ทำ, เจ้าของข้อมูลอนุมัติจุดกู้ |
-| ย้อนรุ่นแอป | รุ่นนี้ไม่เพิ่ม migration จาก `004` รอบ UAT แรกยังไม่มีรุ่นก่อนหน้าบนระบบ ถ้าพบปัญหาให้หยุดแอปหรือปิดการเข้าถึง รอบถัดไปให้จด image digest ก่อนเปลี่ยนแล้วกลับไป image เดิม | DevSecOps |
+| ย้อนรุ่นแอป | วิธีย้อน migration อยู่ใน [คู่มือปฏิบัติการ](operations.md) รอบ UAT แรกยังไม่มีรุ่นก่อนหน้าบนระบบ ถ้าพบปัญหาให้หยุดแอปหรือปิดการเข้าถึง รอบถัดไปให้จด image digest ก่อนเปลี่ยนแล้วกลับไป image เดิม | DevSecOps |
 
 ลำดับตอนเกิดปัญหา: ผู้พบแจ้งผ่านช่องทางใน Hub → ผู้รับแจ้งเก็บเวลา หน้า อาการ และรหัสคำขอ → DevSecOps ค้น log และตัดสินใจหยุด/ย้อน → Team Lead แจ้งทีม → บันทึกผลใน `PROJECT_STATUS.md`
 
 ## Log และการแจ้งปัญหา
 
-- แอปเขียน log หนึ่งบรรทัด JSON เฉพาะคำขอที่ตอบ 5xx: `time, request_id, method, path, status, error` (ชื่อชนิดข้อผิดพลาด) **ไม่มี query, body, cookie, token หรือชื่อคน**
+- แอปเขียน JSON หนึ่งบรรทัดต่อเหตุการณ์ทาง stdout (รายการรหัสใน [คู่มือบันทึก](admin-logs.md)) และอีกหนึ่งบรรทัดเมื่อคำขอตอบ 5xx: `time, request_id, method, path, status, error` **ไม่มี query, body, cookie, token หรือชื่อคน**
 - ทุก response มี header `x-request-id` หน้า “แจ้งปัญหา” ใส่รหัสคำขอที่ล้มเหลวล่าสุดให้ผู้ใช้คัดลอก
 - ถ้าเปิด access log ของแพลตฟอร์ม ให้ตัด query string และ cookie ออก
 

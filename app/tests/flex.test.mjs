@@ -167,6 +167,10 @@ test('moving deadlines changes only unsent rounds and records who did it', async
   assert.equal(await due(two), '2031-01-21T10:00:00.000Z');
   assert.equal(await due('atlas-before'), sentBefore);
   assert.equal(await count('audit_events'), audits + 1);
+  const { details } = await db.prepare("SELECT details FROM audit_events WHERE action='ctc.deadlines.shift'").bind().first();
+  const { before, after } = JSON.parse(details);
+  assert.deepEqual([before.due_at, after.due_at, after.days],
+    [['2031-01-07T10:00:00.000Z', '2031-01-14T10:00:00.000Z'], ['2031-01-14T10:00:00.000Z', '2031-01-21T10:00:00.000Z'], 7]);
   // Editing a round with out-of-date values is refused.
   const stale = { site_id: 'atlas', starts_on: '2031-01-01', ends_on: '2031-01-07', due_local: '2031-01-09T17:00',
     previous: '2031-01-01|2031-01-07|2031-01-07T10:00:00.000Z|0' };
