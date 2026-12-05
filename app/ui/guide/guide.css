@@ -6,12 +6,13 @@
 .lesson-body > button { margin-top: var(--baai-space-2); }
 .welcome-card .baai-mascot { width: 72px; height: 72px; flex: none; }
 .welcome-card button.textbtn, .coach-actions button.textbtn { border: 0; background: none; cursor: pointer; }
-.lesson { padding: var(--baai-space-2) var(--baai-space-3); border-bottom: 1px solid var(--border); }
-.lesson summary { cursor: pointer; font-weight: 700; min-height: 44px; }
-.lesson summary > * { margin-right: var(--baai-space-2); }
-.lesson summary small { display: block; font-weight: 400; }
+.lesson, .help-topic { padding: var(--baai-space-2) var(--baai-space-3); border-bottom: 1px solid var(--border); }
+.lesson summary, .help-topic summary { cursor: pointer; font-weight: 700; min-height: 44px; }
+.lesson summary > *, .help-topic summary > * { margin-right: var(--baai-space-2); }
+.lesson summary small, .help-topic summary small { display: block; font-weight: 400; }
 .lesson-body ol { padding-inline-start: 22px; }
 .lesson-body li { margin-bottom: var(--baai-space-1); }
+.help-topic .row-actions { margin-top: var(--baai-space-2); }
 
 .tour-target { outline: 3px solid var(--baai-focus); outline-offset: 3px; box-shadow: 0 0 0 7px #ffcca3; scroll-margin: 80px; }
 #coach { position: fixed; z-index: 60; right: 18px; bottom: 18px; width: min(380px, calc(100% - 20px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--baai-space-2); padding: var(--baai-space-3); border: 2px solid var(--brand); border-radius: var(--radius); background: #fff; color: var(--ink); box-shadow: 0 8px 28px rgb(27 18 42 / .28); max-height: 46dvh; overflow: auto; }
@@ -40,7 +41,12 @@
   .heading:has(.guide-open) { flex-wrap: nowrap; align-items: center; margin-bottom: 8px; }
   .heading .guide-open { white-space: nowrap; }
 }
-.page-foot { margin: var(--baai-space-4) 0 0; text-align: end; font-size: .86rem; }
+.page-foot { margin: var(--baai-space-4) 0 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--baai-space-3); font-size: .86rem; }
+.help-topic .lesson-body > p { margin: var(--baai-space-2) 0 0; overflow-wrap: anywhere; }
+.help-buttons { display: flex; flex-wrap: wrap; gap: var(--baai-space-1); list-style: none; margin: var(--baai-space-1) 0 0; padding: 0; }
+.help-buttons li { margin: 0; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius); font-size: .84rem; overflow-wrap: anywhere; }
+.help-pages { display: flex; flex-wrap: wrap; gap: var(--baai-space-2); }
+.help-results [hidden] { display: none; }
 
 @media (max-width: 760px) {
   #coach { right: 10px; bottom: 66px; max-height: 40dvh; }

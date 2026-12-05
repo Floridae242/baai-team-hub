@@ -19,7 +19,9 @@ export const sources = (modes) => {
       'ui/core/login.js', 'ui/core/state.js', 'ui/core/notice.js', 'ui/core/render.js', 'ui/core/dialogs.js',
       'ui/core/events.js', 'ui/core/submit.js', `ui/core/modes-${modes}.js`, 'ui/collab/evidence.js',
       'ui/learning/portfolio.js', 'ui/settings/flex.js', 'ui/help/help.js', 'ui/help/leaderboard.js',
-      'ui/collab/topic.js', 'ui/collab/notices.js', 'ui/learning/profile.js', 'ui/guide/guide.js',
+      'ui/collab/topic.js', 'ui/collab/notices.js', 'ui/learning/profile.js', 'ui/guide/topics-basics.js',
+      'ui/guide/topics-content.js', 'ui/guide/topics-work.js', 'ui/guide/topics-people.js', 'ui/guide/topics-admin.js',
+      'ui/guide/lessons.js', 'ui/guide/guide.js', 'ui/guide/help-centre.js', 'ui/guide/coach.js',
       'ui/admin/admin.js', 'ui/admin/trash.js', 'ui/admin/logs.js',
     ],
     worker: [

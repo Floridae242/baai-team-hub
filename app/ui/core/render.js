@@ -85,7 +85,7 @@ function render(focus = false) {
     ${state.cm_enabled ? action('my-cm', 'สถิติ CM ของฉัน') : ''}
     ${['entra', 'google'].includes(state.auth) ? action('logout', 'ออกจากระบบ') : ''}</div></header>
     <div class="content">${developerBanner()}${view}
-      ${page === 'report' ? '' : `<p class="page-foot">${textLink(link('report', { from: page }), 'พบปัญหาในหน้านี้? แจ้งปัญหา')}</p>`}</div>
+      ${pageFoot(page, isSettings)}</div>
   </main></div>`;
   app.querySelector('.content')?.setAttribute('data-page', page);
   document.title = (isSettings ? 'ตั้งค่าทีม' : allPages.find(([id]) => id === page)[2]) + ' · BAAI Team Hub';

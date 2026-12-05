@@ -12,6 +12,7 @@ Knowledge Hub ให้สมาชิก BAAI ของ ZyGen แชร์ Insi
 - [คู่มือ Deploy รุ่น UAT สำหรับ DevSecOps](docs/deploy-uat.md) และชื่อตัวแปรใน `deploy.env.example`
 - [เริ่มใช้ Hub สำหรับสมาชิก Team Lead และผู้ดูแล](docs/getting-started.md)
 - [คู่มือนำร่องสำหรับสมาชิก หัวหน้า และผู้ดูแล](docs/pilot-guide.md)
+- คู่มือผู้ใช้อยู่ในเว็บที่เมนู **วิธีใช้** และลิงก์ “วิธีใช้หน้านี้” ท้ายทุกหน้า สำหรับ Dev ดู [ตารางความครอบคลุมปุ่ม](docs/guide-coverage.md)
 - [Admin Center: หน้าที่ใช้ได้และตารางสิทธิ์](docs/admin-center.md)
 - [คู่มือปฏิบัติการ staging, production และ rollback](docs/operations.md)
 - [ผลตรวจ UX/UI ก่อนและหลังปรับ](docs/ux-review.md)

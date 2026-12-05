@@ -39,6 +39,8 @@ const posts = (page) => {
     if (request.method() !== 'POST') return;
     const url = new URL(request.url());
     if (url.pathname === '/__demo') return;
+    // Asking what a delete would affect changes nothing.
+    if (url.pathname === '/api/trash/delete' && JSON.parse(request.postData()).preview === true) return;
     const key = url.pathname === '/api/preferences' ? JSON.parse(request.postData()).key : '';
     if (key !== 'tour') seen.push(url.pathname);
   });
@@ -142,7 +144,7 @@ test('each role is offered only the lessons it can do', async (t) => {
     await go('#guide', 'วิธีใช้');
     const ids = await page.locator('.lesson').evaluateAll((items) => items.map((item) => item.id.replace('lesson-', '')));
     assert.deepEqual(ids.filter((id) => ['assign', 'team'].includes(id)), extra, role);
-    assert.equal(ids.length, 9 + extra.length);
+    assert.equal(ids.length, 13 + extra.length);
   }
 });
 
@@ -160,7 +162,7 @@ for (const [role, width] of [['admin', 1440], ['admin', 390], ['lead', 1440], ['
     }
     assert.deepEqual(writes, []);
     // On a team with content these lessons must find every target: a miss means a selector went stale.
-    for (const id of ['start', 'skills', 'calendar', 'portfolio', 'find', 'team'].filter((item) => ids.includes(item))) {
+    for (const id of ['start', 'skills', 'calendar', 'portfolio', 'find', 'team', 'share', 'report', 'views'].filter((item) => ids.includes(item))) {
       assert.deepEqual(results[id].filter((view) => view !== 'found'), [], `${id}: ${results[id]}`);
     }
     if (role !== 'lead') assert.deepEqual(results.ctc.filter((view) => view !== 'found'), [], `ctc: ${results.ctc}`);
