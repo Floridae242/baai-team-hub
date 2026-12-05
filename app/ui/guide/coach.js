@@ -90,6 +90,8 @@ function drawCoach() {
     coach.dataset.view = view;
     const text = away ? 'บันทึกหรือปิดฟอร์มนี้ก่อน แล้วค่อยทำขั้นนี้ต่อ' :
       missing ? step.missing ?? 'หน้านี้ยังไม่มีส่วนที่ต้องใช้ กด “ข้าม” ไปขั้นต่อไปได้' : step.text;
+    // A page that arrives late changes the card; whoever was in it stays in it.
+    const held = coach.contains(document.activeElement);
     coach.innerHTML = `${mascot('welcome', true)}<div class="coach-copy" aria-live="polite">
         <p class="coach-count">${esc(lesson.title)} · ขั้นที่ ${index + 1} จาก ${lesson.steps.length}</p>
         <h2 tabindex="-1">${esc(step.title)}</h2><p>${esc(text)}</p></div>
@@ -102,7 +104,7 @@ function drawCoach() {
         ${step.click || missing || away ? '<button type="button" class="btn secondary" data-tour="next">ข้าม</button>' :
           `<button type="button" class="btn primary" data-tour="next">${index + 1 === lesson.steps.length ? 'จบบทเรียน' : 'ถัดไป'}</button>`}
       </div>`;
-    if (tour.focus) {
+    if (tour.focus || held) {
       tour = { ...tour, focus: false };
       coach.querySelector('h2').focus({ preventScroll: true });
     }
