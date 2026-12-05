@@ -4,7 +4,7 @@ let profileAvatar = null;
 
 const profilePage = (params) => heading(params.get('member') && params.get('member') !== state.user.id ? 'โปรไฟล์สมาชิก' : 'โปรไฟล์ของฉัน',
   'ข้อมูลติดต่องาน · ผลงานและหลักฐานอยู่ใน Learning Portfolio') +
-  '<div id="profile-content" aria-live="polite"><p role="status">กำลังโหลดโปรไฟล์…</p></div>';
+  '<div id="profile-content" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดโปรไฟล์…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 
 const profileUrl = (params) => '/api/profile' + (params.get('member') ? '?' + new URLSearchParams({ member: params.get('member') }) : '');
 

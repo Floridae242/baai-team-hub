@@ -91,8 +91,8 @@ function ctc(params) {
   const periodRow = (item) => {
     const context = new URLSearchParams(listing);
     context.set('id', item.id);
-    return `<article class="compact-item record-row" data-search-text="${searchTerms(item.site_name, item.site_code, item.customer_name,
-      item.customer_code, item.summary, range(item))}">
+    return `<article class="compact-item record-row" data-record="${esc(item.id)}" data-search-text="${searchTerms(item.site_name,
+      item.site_code, item.customer_name, item.customer_code, item.summary, range(item))}">
       <div class="itemtop"><div><h3>${esc(selected ? range(item) : item.site_name)}</h3>
       ${selected ? '' : `<p class="record-context">${esc(item.site_code)} · ${esc(item.customer_name)} · ${esc(range(item))}</p>`}</div>
       ${badge('reports', item.report_status)}</div>
@@ -147,7 +147,7 @@ function periodDetail(item) {
     ${description('แผนถัดไป', item.next_action)}${description('ผู้ส่งรายงาน', item.author_name)}
     ${description('ผู้รับผิดชอบติดตาม', item.followup_owner_name)}${description('วันติดตามลูกค้า', dateLabel(item.followup_on))}
   </dl>` : `<div class="report-empty"><p class="sub">รอบนี้ยังไม่มีรายงาน</p>${beeIllustration('files')}</div>`;
-  return `<div class="section-body"><div class="itemtop"><h3>${esc(item.site_name)} · ${esc(item.customer_name)}</h3>
+  return `<div class="section-body" data-record="${esc(item.id)}"><div class="itemtop"><h3>${esc(item.site_name)} · ${esc(item.customer_name)}</h3>
     <div class="badges">${badge('reports', item.report_status)}${item.work_status ? badge('work', item.work_status) : ''}</div></div>
     ${periodContext(item)}${report}
     ${item.can_edit && (!item.waived || item.update_id) ? action('update', item.update_id ? 'แก้ไขรายงาน' : 'เขียนอัปเดต', item.id, 'primary') : ''}
@@ -161,7 +161,7 @@ function periodDetail(item) {
 function proposalSummary(item, listing) {
   const context = new URLSearchParams(listing);
   context.set('id', item.id);
-  return `<article class="compact-item"${listing ? ` data-search-text="${searchTerms(item.title, item.team_use, item.author_name, labels.type[item.type])}"` : ''}>
+  return `<article class="compact-item" data-record="${esc(item.id)}"${listing ? ` data-search-text="${searchTerms(item.title, item.team_use, item.author_name, labels.type[item.type])}"` : ''}>
     <div class="itemtop"><h3>${esc(item.title)}</h3>${pill(labels.type[item.type], 'blue')}</div>
     <p class="excerpt">${esc(item.team_use)}</p>
     <div class="itemfoot"><span>${esc(item.author_name)} · ${dateLabel(item.updated_at)}</span>
@@ -257,7 +257,7 @@ function skillDetail(item) {
     <div class="row-actions">${[['เปิดลิงก์ประกอบ', item.link_url], ['หลักฐานของฉัน', item.my_evidence_url]].filter(([, url]) => url)
       .map(([title, url]) => `<a class="textbtn" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${title}</a>`).join('')}</div>
     ${sourceRequests('skill', item.id)}<div data-evidence="demand:${esc(item.id)}"></div>
-    ${state.user.role === 'lead' ? '<div id="skill-results" aria-live="polite"><p role="status">กำลังโหลดผลรายคน…</p></div>' : ''}
+    ${state.user.role === 'lead' ? '<div id="skill-results" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดผลรายคน…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>' : ''}
   </div>`;
 }
 
@@ -271,7 +271,7 @@ function resultTable(results) {
 
 function settings() {
   return heading('ตั้งค่าทีม', isAdminRole() ? 'กำหนดสมาชิก สิทธิ์ ไซต์ ผู้รับผิดชอบ และรอบรายงาน' : 'จัดการไซต์ ผู้รับผิดชอบ และรอบรายงาน',
-    buttonLink(link('admin'), 'กลับ Admin Center')) + '<div id="settings-content"><p role="status">กำลังโหลดการตั้งค่า…</p></div>';
+    buttonLink(link('admin'), 'กลับ Admin Center')) + '<div id="settings-content"><div class="loading-block" role="status"><span>กำลังโหลดการตั้งค่า…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 function settingsContent(config) {

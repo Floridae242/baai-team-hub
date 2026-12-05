@@ -66,7 +66,7 @@ function trashPage(params) {
     buttonLink(link('trash', { scope: 'team' }), 'ของทีม', scope === 'team' ? 'primary' : 'secondary') : '';
   return heading(scope === 'team' ? 'ถังขยะของทีม' : 'ถังขยะของฉัน',
     scope === 'team' ? 'รายการที่ถูกลบของทีม กู้คืนได้ ยังไม่มีการลบถาวร' : 'โพสต์ หัวข้อ ความคิดเห็น และการ์ดของคุณที่คุณลบเอง',
-    tabs ? `<div class="row-actions">${tabs}</div>` : '') + '<div id="trash-content"><p role="status">กำลังโหลด…</p></div>';
+    tabs ? `<div class="row-actions">${tabs}</div>` : '') + '<div id="trash-content"><div class="loading-block" role="status"><span>กำลังโหลด…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 async function trashLoad(params, scope, sequence) {

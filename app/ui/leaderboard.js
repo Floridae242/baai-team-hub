@@ -48,7 +48,7 @@ function boardView(data) {
 }
 
 function leaderboard() {
-  return heading('อันดับการแบ่งปัน', 'ชื่นชมคนที่แบ่งปันความรู้ให้ทีม') + '<div id="leaderboard" aria-live="polite"><p role="status">กำลังนับคะแนน…</p></div>';
+  return heading('อันดับการแบ่งปัน', 'ชื่นชมคนที่แบ่งปันความรู้ให้ทีม') + '<div id="leaderboard" aria-live="polite"><div class="loading-block" role="status"><span>กำลังนับคะแนน…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 const leaderboardUrl = (params) => '/api/leaderboard?' + new URLSearchParams({ period: params.get('period') || 'week', back: params.get('back') || 0 });

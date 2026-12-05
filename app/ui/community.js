@@ -15,7 +15,7 @@ function communityEndpoint(params) {
 }
 
 function community(params) {
-  const loading = '<div id="community-content" aria-live="polite"><p class="sub" role="status">กำลังโหลดกระทู้…</p></div>';
+  const loading = '<div id="community-content" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดกระทู้…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
   if (params.has('id')) return heading('ชุมชน BAAI', 'อ่านและตอบกระทู้ของทีม') + loading;
   return `<header class="community-hero">
     <div><h1 tabindex="-1">ชุมชน BAAI</h1>
@@ -154,7 +154,7 @@ function replyForm(id) {
 async function showCoachStats() {
   modalContent.innerHTML = `<div class="modalhead"><h2 id="dialog-title" tabindex="-1" autofocus>สถิติ Coach &amp; Mentor ของฉัน</h2>
     <button type="button" class="close" data-action="close" aria-label="ปิดหน้าต่าง">${icon('close')}</button></div>
-    <div class="form-scroll cm-stats" aria-live="polite"><p role="status">กำลังโหลดสถิติ…</p></div>`;
+    <div class="form-scroll cm-stats" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดสถิติ…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>`;
   const body = modalContent.querySelector('.cm-stats');
   modal.showModal();
   try {

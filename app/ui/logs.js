@@ -90,7 +90,7 @@ function logRow(event) {
     <div class="badges">${pill(event.level_name, logLevelColors[event.level], logLevelSymbols[event.level])}${pill(event.outcome_name)}</div></div>
     <p class="field-hint">${esc(timeLabel(event.last_at))} · ${esc(event.module_name)} · <code>${esc(event.code)}</code>${event.repeats > 1 ? ` · ${event.repeats} ครั้ง` : ''}${event.notes ? ` · บันทึก ${event.notes}` : ''}</p>
     <div class="row-actions"><button type="button" class="btn secondary" data-log="open" data-id="${event.id}" aria-expanded="${open}">${open ? 'ปิดรายละเอียด' : 'ดูรายละเอียด'}</button></div>
-    ${open ? (logView.detail ? logDetail(logView.detail) : '<p role="status">กำลังโหลด…</p>') : ''}</article>`;
+    ${open ? (logView.detail ? logDetail(logView.detail) : '<div class="loading-block" role="status"><span>กำลังโหลด…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>') : ''}</article>`;
 }
 
 function drawLogStatus() {

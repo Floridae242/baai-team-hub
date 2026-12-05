@@ -9,7 +9,7 @@ const mascot = (name, eager = false) => `<img class="baai-mascot" src="/assets/b
   width="256" height="256" alt="" decoding="async"${eager ? '' : ' loading="lazy"'}>`;
 
 const twilightScene = (className) => `<img class="${className}" src="/assets/baai/pixel/artwork/bee-twilight-office.webp"
-  width="1440" height="960" alt="" decoding="async">`;
+  width="1440" height="960" alt="" decoding="async" fetchpriority="low">`;
 const beeIllustration = (name) => `<img class="baai-mascot" src="/assets/baai/pixel/illustrations/bee-${name}.webp"
   width="192" height="192" alt="" decoding="async">`;
 const savedMascot = () => `<picture>

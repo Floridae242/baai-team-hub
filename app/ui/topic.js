@@ -14,7 +14,7 @@ const topicSections = [['', 'ภาพรวม'], ['updates', 'อัปเด�
 let topicData;
 
 const topicBase = () => `/api/topics/${topicData.topic.kind}/${encodeURIComponent(topicData.topic.id)}`;
-const topicSpace = (kind, id) => `<div id="topic-space" data-topic="${esc(kind + ':' + id)}"><p role="status">กำลังโหลดพื้นที่ทำงานของทีม…</p></div>`;
+const topicSpace = (kind, id) => `<div id="topic-space" data-topic="${esc(kind + ':' + id)}"><div class="loading-block" role="status"><span>กำลังโหลดพื้นที่ทำงานของทีม…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>`;
 const memberName = (id) => state.members.find((member) => member.id === id)?.display_name ?? 'สมาชิกที่ปิดใช้งาน';
 
 function topicHref(changes) {

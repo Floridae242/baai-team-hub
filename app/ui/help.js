@@ -135,7 +135,7 @@ function help(params) {
     pageTabs('help', params, [['', 'ค้นหาคน'], ['inbox', `คำขอเข้าและงานของฉัน (${helpIncoming().length})`], ['sent', `คำขอที่ส่ง (${sent.length})`]], 'มุมมองคำขอ');
   if (tab === 'inbox') return top + panel('คำขอเข้าและงานของฉัน', helpList(incoming, 'ยังไม่มีคำขอหรืองานที่ส่งถึงคุณ'), '', 'team');
   if (tab === 'sent') return top + panel('คำขอที่ส่ง', helpList(sent, 'คุณยังไม่ได้ส่งคำขอ'), '', 'discussion');
-  return top + '<div id="finder" aria-live="polite"><p role="status">กำลังค้นหา…</p></div>';
+  return top + '<div id="finder" aria-live="polite"><div class="loading-block" role="status"><span>กำลังค้นหา…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 // The draft starts from the search and the source item; everything stays editable before sending.

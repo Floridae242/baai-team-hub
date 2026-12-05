@@ -27,7 +27,7 @@ function notificationsPage() {
     (due.length ? panel('ใกล้ครบกำหนดใน 3 วันและเลยกำหนด', `<ul class="notice-list">${due.map((task) => `<li>
       <a href="${esc(task.href)}"><strong>${esc(task.title)}</strong></a>
       <p class="sub">${esc(task.context)} · ${task.due_on < today() ? 'เลยกำหนด ' : 'ครบกำหนด '}${esc(dateLabel(task.due_on))}</p></li>`).join('')}</ul>`) : '') +
-    '<div id="notice-content" aria-live="polite"><p role="status">กำลังโหลดการแจ้งเตือน…</p></div>';
+    '<div id="notice-content" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดการแจ้งเตือน…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 function noticeContent(data) {
@@ -85,7 +85,7 @@ app.addEventListener('submit', (event) => {
 
 const membersPage = (params) => heading('สมาชิกและพอร์ต', 'ค้นชื่อ ทักษะ หรือแท็กผลงาน แล้วเปิดพอร์ตของเพื่อนร่วมทีม') +
   `<div class="page-tools">${searchBox('ค้นหาสมาชิก', 'ชื่อ ทักษะ หรือแท็ก', params.get('q'))}</div>
-  <div id="member-content" aria-live="polite"><p role="status">กำลังโหลดรายชื่อ…</p></div>`;
+  <div id="member-content" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดรายชื่อ…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>`;
 
 function directory(data) {
   return panel('สมาชิกในทีม', searchableRows(data.members, (person) => `<article class="compact-item"

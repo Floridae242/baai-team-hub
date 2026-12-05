@@ -7,8 +7,21 @@ const securityHeaders = {
 
 const respond = (data, status = 200) => Response.json(data, { status, headers: securityHeaders });
 
-function asset(body, type) {
-  return new Response(body, { headers: { ...securityHeaders, 'Content-Type': type + '; charset=utf-8' } });
+// Only the address that names this build may be kept; any other address must ask again.
+const forThisBuild = (url) => url.searchParams.get('v') === BUILD_ID;
+const keepForever = 'public, max-age=31536000, immutable';
+
+function asset(body, type, url) {
+  return new Response(body, { headers: { ...securityHeaders, 'Content-Type': type + '; charset=utf-8',
+    ...(url && forThisBuild(url) ? { 'Cache-Control': keepForever } : {}) } });
+}
+
+const mediaBytes = new Map();
+function media(url) {
+  const path = url.pathname;
+  if (!mediaBytes.has(path)) mediaBytes.set(path, Uint8Array.from(atob(MEDIA[path]), (character) => character.charCodeAt(0)));
+  return new Response(mediaBytes.get(path), { headers: { ...securityHeaders,
+    'Cache-Control': forThisBuild(url) ? keepForever : 'public, max-age=86400', 'Content-Type': 'image/' + path.split('.').at(-1) } });
 }
 
 const supportContact = (env) => String(env.BAAI_SUPPORT_CONTACT || '').slice(0, 200) || undefined;
@@ -17,8 +30,12 @@ const uploadsOn = (env) => env.BAAI_FILE_UPLOADS !== 'off';
 async function readRoute(url, db, user, now, demo, auth, employee, env) {
   if (url.pathname === '/api/state') {
     const [state, community] = await Promise.all([readState(db, user, now), listCommunity(db, user, new URLSearchParams(), 3)]);
-    return { ...state, preferences: await readPreferences(db, user), requests: await listRequests(db, user), tasks: await listTasks(db, user), unread: await unreadCount(db, user),
-      availability: await first(db, 'SELECT status,until_on,topics,note FROM help_availability WHERE team_id=? AND user_id=?', user.team_id, user.id), demo, auth, employee, support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }) =>
+    // Independent reads run together: against a database across the network each one is a round trip.
+    const [preferences, requests, tasks, unread, availability] = await Promise.all([
+      readPreferences(db, user), listRequests(db, user), listTasks(db, user), unreadCount(db, user),
+      first(db, 'SELECT status,until_on,topics,note FROM help_availability WHERE team_id=? AND user_id=?', user.team_id, user.id),
+    ]);
+    return { ...state, preferences, requests, tasks, unread, availability, demo, auth, employee, support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }) =>
       ({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id })) };
   }
   if (url.pathname === '/api/me/cm-stats') return myCoachStats(env, employee);
@@ -192,17 +209,9 @@ async function handle(request, env) {
       const page = developerPage(url, env);
       if (page) return page;
       if (url.pathname === '/' || url.pathname === '/login') return asset(HTML, 'text/html');
-      if (url.pathname === '/assets/team-hub.css') return asset(CSS, 'text/css');
-      if (url.pathname === '/assets/team-hub.js') return asset(JS, 'text/javascript');
-      if (Object.hasOwn(MEDIA, url.pathname)) {
-        return new Response(Uint8Array.from(atob(MEDIA[url.pathname]), (character) => character.charCodeAt(0)), {
-          headers: {
-            ...securityHeaders,
-            'Cache-Control': 'public, max-age=86400',
-            'Content-Type': 'image/' + url.pathname.split('.').at(-1),
-          },
-        });
-      }
+      if (url.pathname === '/assets/team-hub.css') return asset(CSS, 'text/css', url);
+      if (url.pathname === '/assets/team-hub.js') return asset(JS, 'text/javascript', url);
+      if (Object.hasOwn(MEDIA, url.pathname)) return media(url);
     }
     // Ids the request named; the log keeps only one that is a record of this team.
     const targetIds = (result) => [url.pathname.split('/')[3], ...['topic_id', 'post_id', 'target_id', 'id', 'site_id'].map((key) => context.body?.[key]), result?.id];

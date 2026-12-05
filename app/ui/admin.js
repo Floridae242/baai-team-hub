@@ -37,7 +37,7 @@ function adminPage(params) {
   const title = admViews[view]?.[0] ?? 'Admin Center';
   return heading(title, view === 'home' ? 'เรื่องที่ต้องจัดการ สถานะระบบ และข้อมูลของทีม' : 'Admin Center',
     view === 'home' ? '' : buttonLink(link('admin'), 'กลับหน้าแรก Admin')) +
-    '<div id="admin-content"><p role="status">กำลังโหลด…</p></div>';
+    '<div id="admin-content"><div class="loading-block" role="status"><span>กำลังโหลด…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
 async function admLoad(view, params, sequence) {

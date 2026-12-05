@@ -36,7 +36,7 @@ const save = async (page) => {
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   const notice = page.getByRole('status').filter({ hasText: 'บันทึกสำเร็จ' });
   await notice.waitFor();
-  assert.equal(await notice.locator('img[src$="bee-success.webp"]').count(), 1);
+  assert.equal(await notice.locator('img[src*="bee-success.webp?v="]').count(), 1);
 };
 const nav = menuLink;
 
@@ -241,20 +241,20 @@ test('asset kit images decode on each page and have consistent decorative markup
   ]) {
     await (await nav(page, label)).click();
     await page.getByRole('heading', { level: 1, name: pageName }).waitFor();
-    const image = page.locator(artwork === 'welcome' ? `img[src="${asset}artwork/bee-twilight-office.webp"]` :
-      `img[src="${asset}mascot/bee-${artwork}.webp"]`);
+    const image = page.locator(artwork === 'welcome' ? `img[src^="${asset}artwork/bee-twilight-office.webp?v="]` :
+      `img[src^="${asset}mascot/bee-${artwork}.webp?v="]`);
     assert.equal(await image.getAttribute('alt'), '');
     assert.equal(await image.evaluate(async (element) => {
       await element.decode();
       return element.naturalWidth > 0 && element.naturalHeight > 0;
     }), true);
-    assert.equal(await (await nav(page, label)).locator(`img[src="${asset}icons/${menuIcon}.webp"]`).count(), 1);
+    assert.equal(await (await nav(page, label)).locator(`img[src^="${asset}icons/${menuIcon}.webp?v="]`).count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
   await (await nav(page, 'อัปเดตไซต์ CTC')).click();
   await page.getByRole('searchbox', { name: 'ค้นหาไซต์หรือรอบ' }).fill('ไม่มีไซต์นี้');
   await page.getByText('ไม่พบรายการที่ตรงกับคำค้น').waitFor();
-  const emptyArtwork = page.locator('img[src$="bee-empty.webp"]');
+  const emptyArtwork = page.locator('img[src*="bee-empty.webp?v="]');
   await emptyArtwork.scrollIntoViewIfNeeded();
   await emptyArtwork.evaluate((image) => image.decode());
   assert.deepEqual(errors, []);
@@ -393,9 +393,9 @@ test('pixel success animation uses a still image when reduced motion is enabled'
   await dialog.getByRole('textbox', { name: /สิ่งที่ช่วยแก้หรือปรับปรุง/ }).fill('ทดสอบการแสดงผล');
   await dialog.getByRole('textbox', { name: /วิธีนำมาใช้กับทีม/ }).fill('ทดสอบในสภาพแวดล้อมสมมติ');
   await save(page);
-  await page.waitForFunction(() => document.querySelector('#toast picture img')?.currentSrc.endsWith('bee-success.apng'));
+  await page.waitForFunction(() => document.querySelector('#toast picture img')?.currentSrc.includes('bee-success.apng?v='));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForFunction(() => document.querySelector('#toast picture img')?.currentSrc.endsWith('bee-success.webp'));
+  await page.waitForFunction(() => document.querySelector('#toast picture img')?.currentSrc.includes('bee-success.webp?v='));
   assert.deepEqual(errors, []);
 });
 

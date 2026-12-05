@@ -162,7 +162,7 @@ for (const [name, device] of devices) {
       const confirmation = notice(page, 'เผยแพร่ความรู้แล้ว');
       await confirmation.waitFor();
       const asset = device.reducedMotion === 'reduce' ? 'bee-success.webp' : 'bee-success.apng';
-      await page.waitForFunction((file) => document.querySelector('#toast picture img')?.currentSrc.endsWith(file), asset);
+      await page.waitForFunction((file) => document.querySelector('#toast picture img')?.currentSrc.includes(file + '?v='), asset);
       await link(confirmation, 'ดูโพสต์').click();
       const main = page.getByRole('main');
       await heading(main, insight).waitFor();

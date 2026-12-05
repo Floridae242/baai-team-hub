@@ -40,16 +40,8 @@ function route() {
   };
 }
 
-async function request(url, body) {
-  const response = await fetch(url, body === undefined ? {} : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (response.redirected && !response.headers.get('Content-Type')?.includes('application/json')) {
-    throw Object.assign(new Error('กรุณาลงชื่อเข้าใช้และเปิดจากลิงก์ภายในทีม'), { status: 401 });
-  }
-  const result = await response.json();
+async function request(url, body, signal) {
+  const { response, result } = await exchange(url, body, signal);
   if (response.status >= 500 || result.reference) lastFailure = { id: response.headers.get('x-request-id'), at: Date.now(), status: response.status };
   if (!response.ok) {
     throw Object.assign(new Error(result.error || 'โหลดข้อมูลไม่สำเร็จ'), {
@@ -155,6 +147,7 @@ async function refresh(focus = false) {
 
 function render(focus = false) {
   const sequence = ++routeRender;
+  const signal = newRouteSignal();
   const { page, params } = route();
   if (page === 'overview' && params.has('settings') && !isManager()) {
     params.delete('settings');
@@ -176,6 +169,8 @@ function render(focus = false) {
   const navLink = ([id, symbol, title]) =>
     `<a href="${esc(pageHref(id))}"${id === page && !isSettings ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`;
   const inMore = !isSettings && pages.slice(primaryPages).some(([id]) => id === page);
+  // Read while the page being replaced is still on screen.
+  const kept = keepWhileUpdating(page, params);
   app.innerHTML = `<div class="shell"><aside class="sidebar">
     <a href="#overview" class="brand">${brandIcon}<span><strong>BAAI Team Hub</strong><small>ZyGen</small></span></a>
     <nav class="nav" aria-label="เมนูหลัก">${pages.slice(0, primaryPages).map(navLink).join('')}
@@ -201,6 +196,7 @@ function render(focus = false) {
     <div class="content">${developerBanner()}${view}
       ${page === 'report' ? '' : `<p class="page-foot">${textLink(link('report', { from: page }), 'พบปัญหาในหน้านี้? แจ้งปัญหา')}</p>`}</div>
   </main></div>`;
+  app.querySelector('.content')?.setAttribute('data-page', page);
   document.title = (isSettings ? 'ตั้งค่าทีม' : allPages.find(([id]) => id === page)[2]) + ' · BAAI Team Hub';
   fillDeveloperControls();
   applySearch();
@@ -290,19 +286,26 @@ function render(focus = false) {
   if (document.getElementById('skill-results')) {
     void loadExtra('/api/skills/' + encodeURIComponent(itemId), 'skill-results', (value) => resultTable(value.results), sequence);
   }
+  showKept(kept);
+  restoreScroll();
+  markSaved();
 }
 
 async function loadExtra(url, element, content, sequence, errorHeading = '') {
   try {
-    const result = await request(url);
+    const result = await request(url, undefined, routeSignal());
     const target = sequence === routeRender && document.getElementById(element);
     if (target) {
+      settled(target);
       target.innerHTML = content(result);
+      restoreScroll();
+      markSaved();
       return target;
     }
   } catch (error) {
     const target = sequence === routeRender && document.getElementById(element);
     if (target) {
+      settled(target);
       // Retrying cannot grant access, so a refusal offers the way back instead.
       const wayOut = error.status === 403 ? (element === 'knowledge-content' ?
         textLink(link('knowledge'), 'กลับไปคลังความรู้') : textLink(link('overview'), 'กลับภาพรวม')) :
@@ -542,6 +545,7 @@ window.addEventListener('beforeunload', (event) => {
   if (modal.open && draftChanged) event.preventDefault();
 });
 window.addEventListener('hashchange', (event) => {
+  rememberPlace(event);
   if (modal.open) {
     // pushState puts the form's page back without another hashchange.
     if (saving || (draftChanged && !window.confirm(discardQuestion))) {
@@ -715,6 +719,7 @@ modal.addEventListener('submit', async (event) => {
     }
     draftChanged = false;
     modal.close();
+    justSaved = kind === 'update' ? decodeURIComponent(endpoint.split('/')[3]) : saved?.id;
     const refreshed = await refresh(true);
     showNotice(refreshed ? message : 'บันทึกสำเร็จ แต่โหลดข้อมูลล่าสุดไม่สำเร็จ', !refreshed, postLink, !postLink || submitText === 'เผยแพร่');
   } catch (error) {

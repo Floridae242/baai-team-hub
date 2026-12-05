@@ -3,7 +3,7 @@ const topicCounts = (item) => knowledgeTypeOptions.filter(([type]) => item.by_ty
   .map(([type, name]) => `${name} ${item.by_type[type]}`).join(' · ');
 
 const topicMapShell = () => `<details class="topic-map"><summary>สำรวจตามหัวข้อ</summary>
-  <div id="topic-map" aria-live="polite"><p class="sub" role="status">กำลังโหลดหัวข้อ…</p></div></details>`;
+  <div id="topic-map" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดหัวข้อ…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div></details>`;
 
 function topicMap({ topics }) {
   if (!topics.length) return empty('ยังไม่มีแท็กจากโพสต์ที่เผยแพร่');

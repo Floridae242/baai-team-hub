@@ -3,6 +3,8 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import { createPostgres } from './db/adapter.mjs';
 import { databaseOptions } from './db/config.mjs';
 import { cleanupEvents, recordJob } from './db/jobs.mjs';
@@ -66,7 +68,38 @@ export function serverConfig(env) {
   return { origin, mode, workerEnv, ssl, connectionString, writesPerMinute, port: Number(env.PORT || 8080) };
 }
 
-async function forward(req, res, origin, workerEnv, application) {
+const compressors = {
+  br: (body, quality) => promisify(brotliCompress)(body, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } }),
+  gzip: (body, level) => promisify(gzip)(body, { level }),
+};
+const compressible = /^(?:text\/(?:html|css|javascript)|application\/json)\b/;
+
+// The browser's preferred encoding of the two offered; `q=0` means it refuses that one.
+function acceptedEncoding(header = '') {
+  const offered = new Map(header.split(',').map((part) => {
+    const [name, ...parameters] = part.trim().toLowerCase().split(';');
+    return [name, parameters.some((parameter) => /^\s*q=0(?:\.0*)?$/.test(parameter))];
+  }));
+  return ['br', 'gzip'].find((name) => offered.get(name) === false);
+}
+
+// Assets of this build never change, so each is packed once and hard; everything else is packed lightly per request.
+async function pack(req, response, body, packed) {
+  const type = response.headers.get('content-type') || '';
+  if (!compressible.test(type) || body.length < 1024) return { body, headers: {} };
+  const encoding = acceptedEncoding(req.headers['accept-encoding']);
+  if (!encoding) return { body, headers: { vary: 'Accept-Encoding' } };
+  const lasting = response.headers.get('cache-control')?.includes('immutable');
+  const key = lasting && encoding + req.url.split('?')[0];
+  let result = key ? packed.get(key) : undefined;
+  if (!result) {
+    result = compressors[encoding](body, lasting ? 9 : 4);
+    if (key) packed.set(key, result);
+  }
+  return { body: await result, headers: { vary: 'Accept-Encoding', 'content-encoding': encoding } };
+}
+
+async function forward(req, res, origin, workerEnv, application, packed) {
   const requestId = res.getHeader('x-request-id');
   // Only a path is accepted; Host and absolute request targets never choose the origin.
   if (!req.url.startsWith('/')) return res.writeHead(400).end();
@@ -83,8 +116,9 @@ async function forward(req, res, origin, workerEnv, application) {
   const responseHeaders = Object.fromEntries(response.headers);
   const cookies = response.headers.getSetCookie();
   if (cookies.length) responseHeaders['set-cookie'] = cookies;
-  res.writeHead(response.status, responseHeaders);
-  res.end(Buffer.from(await response.arrayBuffer()));
+  const sent = await pack(req, response, Buffer.from(await response.arrayBuffer()), packed);
+  res.writeHead(response.status, { ...responseHeaders, ...sent.headers });
+  res.end(sent.body);
 }
 
 const logFailure = (requestId, req, status, error) => console.error(JSON.stringify({
@@ -95,11 +129,12 @@ const logFailure = (requestId, req, status, error) => console.error(JSON.stringi
 export function createServer(env, { database, application = worker } = {}) {
   const { origin, workerEnv, ssl, connectionString, writesPerMinute } = serverConfig(env);
   const writeLimit = createWriteLimiter(writesPerMinute);
+  const packed = new Map();
   const DB = database ?? createPostgres({ connectionString, ssl });
   const server = http.createServer((req, res) => {
     const requestId = randomUUID();
     res.setHeader('x-request-id', requestId);
-    forward(req, res, origin, { ...workerEnv, DB, writeLimit, requestId, logOutput: (line) => console.log(line) }, application).catch((error) => {
+    forward(req, res, origin, { ...workerEnv, DB, writeLimit, requestId, logOutput: (line) => console.log(line) }, application, packed).catch((error) => {
       logFailure(res.getHeader('x-request-id'), req, 500, error.name);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'ระบบขัดข้อง กรุณาลองอีกครั้ง' }));

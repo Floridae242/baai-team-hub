@@ -18,7 +18,7 @@ async function open(t, width) {
   page.setDefaultTimeout(5000);
   const requested = [];
   page.on('request', (request) => {
-    const match = request.url().match(/\/backgrounds\/([a-z-]+)\.webp$/);
+    const match = request.url().match(/\/backgrounds\/([a-z-]+)\.webp\?v=[0-9a-f]{12}$/);
     if (match) requested.push(match[1]);
   });
   const url = `http://127.0.0.1:${server.address().port}`;

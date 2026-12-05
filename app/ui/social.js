@@ -49,21 +49,35 @@ function knowledgeComments(post) {
   </section>`;
 }
 
+// Easy to undo, so the button changes at once and goes back if the save is refused.
 async function toggleReaction(button, operation) {
+  if (button.hasAttribute('aria-busy')) return;
   const { id } = button.dataset;
   const enabled = button.getAttribute('aria-pressed') !== 'true';
-  button.disabled = true;
+  const text = button.querySelector('span');
+  const before = text.textContent;
+  const show = (pressed, label) => {
+    button.setAttribute('aria-pressed', String(pressed));
+    text.textContent = label;
+  };
+  button.setAttribute('aria-busy', 'true');
+  show(enabled, operation === 'like' ? likeLabel(Number(before.match(/\d+/)?.[0] ?? 0) + (enabled ? 1 : -1)) : bookmarkLabel(enabled));
   try {
     await request(postApi(id, operation), { enabled });
-    const post = await request('/api/knowledge/' + encodeURIComponent(id));
-    button.setAttribute('aria-pressed', String(operation === 'like' ? post.liked : post.bookmarked));
-    button.querySelector('span').textContent =
-      operation === 'like' ? likeLabel(post.like_count) : bookmarkLabel(post.bookmarked);
   } catch (error) {
+    show(!enabled, before);
+    button.removeAttribute('aria-busy');
     showNotice(error.message, true);
+    return;
   }
-  button.disabled = false;
-  button.focus();
+  try {
+    const post = await request('/api/knowledge/' + encodeURIComponent(id));
+    show(operation === 'like' ? post.liked : post.bookmarked,
+      operation === 'like' ? likeLabel(post.like_count) : bookmarkLabel(post.bookmarked));
+  } catch {
+    // Saved already; the count catches up the next time the post is opened.
+  }
+  button.removeAttribute('aria-busy');
 }
 
 async function sharePost(button) {

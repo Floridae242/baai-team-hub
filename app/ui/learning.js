@@ -17,24 +17,24 @@ function learning(params) {
   const top = heading('การแชร์และการเรียนรู้', 'บันทึกหลักสูตรหรือใบรับรองของคุณ และดูผลงานที่ทีมแชร์เพื่อหาคนสอบถาม',
     action('learning', 'เพิ่มการเรียนรู้', '', 'primary'), 'skills') + `<p>${buttonLink(link('members'), 'ดูพอร์ตเพื่อนร่วมทีม', 'secondary', 'team')}</p>` + tabs;
   if (params.get('tab') === 'timeline') {
-    return top + panel('Timeline รายเดือน', '<div class="section-body" id="timeline-results" aria-live="polite"><p role="status">กำลังโหลดกิจกรรม…</p></div>');
+    return top + panel('Timeline รายเดือน', '<div class="section-body" id="timeline-results" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดกิจกรรม…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>');
   }
   if (canSeeSharing && params.get('tab') === 'monthly') {
-    return top + panel('ภาพรวมการแชร์รายเดือน', '<div class="section-body" id="monthly-results" aria-live="polite"><p role="status">กำลังโหลดจำนวนรายเดือน…</p></div>');
+    return top + panel('ภาพรวมการแชร์รายเดือน', '<div class="section-body" id="monthly-results" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดจำนวนรายเดือน…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>');
   }
   // Someone else's portfolio shows only what its owner publishes, never my own records under their name.
   if (params.get('member') && params.get('member') !== state.user.id && state.user.role !== 'lead') {
     return heading('พอร์ตของเพื่อนร่วมทีม', 'ผลงานเด่น ทักษะ และเรื่องที่สอบถามได้', '', 'skills') +
-      '<div id="portfolio" aria-live="polite"><p role="status">กำลังโหลดพอร์ต…</p></div>';
+      '<div id="portfolio" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดพอร์ต…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
   }
   return top +
-    '<div id="portfolio" aria-live="polite"><p role="status">กำลังโหลดพอร์ต…</p></div>' +
-    (params.get('edit') ? '' : '<div id="learning-results" aria-live="polite"><p role="status">กำลังโหลดพอร์ตการเรียนรู้…</p></div>' +
+    '<div id="portfolio" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดพอร์ต…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>' +
+    (params.get('edit') ? '' : '<div id="learning-results" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดพอร์ตการเรียนรู้…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>' +
     (canSeeSharing ? panel('การแชร์รายคน', `<div class="section-body">
       <div class="select-control"><label for="select-month">เดือน (เวลาไทย)</label>
         <select id="select-month" data-filter="month">${options(recentMonths(), month)}</select></div>
       <p class="field-hint">นับเฉพาะโพสต์ที่เผยแพร่อยู่ ไม่รวมฉบับร่างและโพสต์ที่จัดเก็บ เรียงตามชื่อ</p>
-      <div id="sharing-results" aria-live="polite"><p role="status">กำลังโหลดจำนวนการแชร์…</p></div>
+      <div id="sharing-results" aria-live="polite"><div class="loading-block" role="status"><span>กำลังโหลดจำนวนการแชร์…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>
     </div>`, '', 'dashboard') + '<div id="learning-team" aria-live="polite"></div>' : ''));
 }
 
