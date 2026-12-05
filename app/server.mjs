@@ -130,7 +130,8 @@ export function createServer(env, { database, application = worker } = {}) {
   const { origin, workerEnv, ssl, connectionString, writesPerMinute } = serverConfig(env);
   const writeLimit = createWriteLimiter(writesPerMinute);
   const packed = new Map();
-  const DB = database ?? createPostgres({ connectionString, ssl });
+  // Shorter than the browser's 20 seconds, so a stuck statement ends here and is logged.
+  const DB = database ?? createPostgres({ connectionString, ssl, statementTimeoutMs: 15000 });
   const server = http.createServer((req, res) => {
     const requestId = randomUUID();
     res.setHeader('x-request-id', requestId);

@@ -72,7 +72,8 @@ export async function createPglite({ dataDir } = {}) {
   });
 }
 
-export function createPostgres({ connectionString, ssl = { rejectUnauthorized: true }, max = 10 }) {
+// `statementTimeoutMs` is for the running application; a migration may rightly take longer.
+export function createPostgres({ connectionString, ssl = { rejectUnauthorized: true }, max = 10, statementTimeoutMs = 0 }) {
   const url = new URL(connectionString);
   // A sslmode in the URL would silently replace the `ssl` option.
   url.searchParams.delete('sslmode');
@@ -82,7 +83,9 @@ export function createPostgres({ connectionString, ssl = { rejectUnauthorized: t
     max,
     connectionTimeoutMillis: 10000,
     // Permission checks live inside the SQL, so concurrent writes must not interleave.
-    options: '-c default_transaction_isolation=serializable',
+    // JIT is off: compiling the knowledge search cost about fifteen times the query itself.
+    options: '-c default_transaction_isolation=serializable -c jit=off' +
+      (statementTimeoutMs ? ` -c statement_timeout=${Math.trunc(statementTimeoutMs)}` : ''),
     types: { getTypeParser: (oid, format) => parsers[oid] ?? pg.types.getTypeParser(oid, format) },
   });
   // An idle connection dropped by the server must not stop the process.

@@ -190,3 +190,24 @@ test('a link to another team\'s site, proposal or skill shows nothing of it', as
     assert.equal(await page.evaluate(async (path) => (await fetch(path)).status, `/api/topics/${kind}/${id}`), 404);
   }
 });
+
+test('a late similar-name answer does not replace the one for the newer name', async (t) => {
+  const { page, go } = await open(t, 390);
+  await go('#skills', 'ทักษะที่ทีมต้องการ');
+  const held = [];
+  await page.route('**/api/skills-similar*', (route) => held.push(route));
+  await button(page, 'เสนอทักษะที่ทีมต้องการ').click();
+  const name = dialog(page).getByLabel('ชื่อทักษะ *');
+  for (const title of ['ชื่อเก่า', 'ชื่อใหม่']) {
+    await name.fill(title);
+    await name.press('Tab');
+  }
+  const answer = (title) => ({ json: { similar: [{ id: title, title: 'คำตอบของ' + title, starts_on: day(1), ends_on: day(2) }] } });
+  await held[1].fulfill(answer('ชื่อใหม่'));
+  await dialog(page).getByText('คำตอบของชื่อใหม่').waitFor();
+  const late = page.waitForResponse((response) => response.url().includes('skills-similar'));
+  await held[0].fulfill(answer('ชื่อเก่า'));
+  await (await late).finished();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  assert.equal(await dialog(page).getByText('คำตอบของชื่อเก่า').count(), 0);
+});

@@ -223,7 +223,7 @@ docker run --rm -e DATABASE_URL baai-team-hub:<รุ่น> node scripts/migrat
 | `BAAI_DB_INSECURE_LOCAL` | ใช้ทดลองบนเครื่องเท่านั้น ปิด TLS ได้เฉพาะฐานที่ `localhost`, `127.0.0.1` หรือ `host.docker.internal` ห้ามตั้งบน Azure |
 
 - แอปไม่รัน migration เอง ถ้ายังไม่ได้รัน `GET /api/health` จะตอบ `503`
-- แอปส่งค่า isolation ตอนเปิดการเชื่อมต่อ อย่าวาง PgBouncer (transaction pooling) คั่นโดยยังไม่ได้ทดสอบ
+- แอปส่งค่า isolation, `jit=off` และ `statement_timeout` (15 วินาที) ตอนเปิดการเชื่อมต่อ อย่าวาง PgBouncer (transaction pooling) คั่นโดยยังไม่ได้ทดสอบ เหตุผลและผลวัดอยู่ใน [docs/backend-performance.md](docs/backend-performance.md)
 - จำกัดความถี่เฉพาะคำสั่งเขียนของผู้ที่ลงชื่อเข้าใช้แล้ว นับแยกในแต่ละ instance หน้าลงชื่อเข้าใช้ การอ่าน และผู้ที่ยังไม่ลงชื่อเข้าใช้ไม่ถูกจำกัดในแอป ควรให้ Azure Front Door หรือ WAF จัดการ
 
 ## ฐานข้อมูล

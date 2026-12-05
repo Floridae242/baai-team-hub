@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:uat": "node scripts/build.mjs --uat && node scripts/check-uat-artifact.mjs dist-uat/server/index.js",
-    "test": "node --test tests/worker.test.mjs tests/entra.test.mjs tests/production.test.mjs tests/knowledge.test.mjs tests/learning.test.mjs tests/font.test.mjs tests/background.test.mjs tests/social.test.mjs tests/google.test.mjs tests/adapter.test.mjs tests/dev.test.mjs tests/server.test.mjs tests/insights.test.mjs tests/flex.test.mjs tests/help.test.mjs tests/collab.test.mjs tests/uat.test.mjs tests/admin.test.mjs tests/roles.test.mjs tests/trash.test.mjs tests/logs.test.mjs tests/uat-artifact.test.mjs tests/delivery.test.mjs tests/structure.test.mjs",
+    "test": "node --test tests/worker.test.mjs tests/entra.test.mjs tests/production.test.mjs tests/knowledge.test.mjs tests/learning.test.mjs tests/font.test.mjs tests/background.test.mjs tests/social.test.mjs tests/google.test.mjs tests/adapter.test.mjs tests/dev.test.mjs tests/server.test.mjs tests/insights.test.mjs tests/flex.test.mjs tests/help.test.mjs tests/collab.test.mjs tests/uat.test.mjs tests/admin.test.mjs tests/roles.test.mjs tests/trash.test.mjs tests/logs.test.mjs tests/uat-artifact.test.mjs tests/delivery.test.mjs tests/structure.test.mjs tests/backend-perf.test.mjs",
     "dev": "npm run build && node scripts/dev.mjs",
     "dev:google": "npm run build && BAAI_AUTH_MODE=google node --env-file=.local/google.env scripts/dev.mjs",
     "start:fresh": "npm run build && BAAI_AUTH_MODE=google BAAI_FRESH=1 node --env-file=.local/google.env scripts/dev.mjs",

@@ -94,4 +94,4 @@
 - สิทธิ์ตามบทบาท: [collaboration.md](collaboration.md), [admin-center.md](admin-center.md), [flexibility-roles.md](flexibility-roles.md)
 - ฐานข้อมูล: หัวข้อ “ฐานข้อมูล” ใน [README](../README.md) และ `db/migrations/` (ไฟล์ที่รันแล้วห้ามแก้ ให้เพิ่มไฟล์ใหม่)
 - Deploy UAT: [deploy-uat.md](deploy-uat.md), [ที่มาของข้อมูลแต่ละหน้า](uat-data-sources.md)
-- ความเร็ว: [performance-ux.md](performance-ux.md) · สถานะล่าสุด: [PROJECT_STATUS.md](PROJECT_STATUS.md)
+- ความเร็ว: [หน้าเว็บ](performance-ux.md), [API และฐานข้อมูล](backend-performance.md) · สถานะล่าสุด: [PROJECT_STATUS.md](PROJECT_STATUS.md)

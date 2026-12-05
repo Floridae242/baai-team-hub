@@ -1,18 +1,39 @@
 // Consultation requests and assignments. Only the two people involved can read one.
+// `where` ends after the team filter; `key` is the column that holds the source's id.
 const sourceQueries = {
-  ctc: `SELECT s.site_code || ' · ' || s.name AS title, concat_ws(' ', s.name, u.summary, u.impact, u.next_action) AS text,
-    p.site_id AS parent FROM reporting_periods p JOIN sites s ON s.team_id=p.team_id AND s.id=p.site_id
-    LEFT JOIN site_updates u ON u.team_id=p.team_id AND u.period_id=p.id WHERE p.team_id=? AND p.id=?`,
-  ndp: `SELECT title, concat_ws(' ', title, problem, team_use) AS text, NULL AS parent FROM ndp_proposals WHERE team_id=? AND id=?`,
-  community: `SELECT title, concat_ws(' ', title, body) AS text, NULL AS parent FROM community_topics WHERE team_id=? AND id=? AND hidden_at IS NULL`,
-  skill: `SELECT title, concat_ws(' ', title, description) AS text, NULL AS parent, starts_on, ends_on FROM skill_demands WHERE team_id=? AND id=?`,
+  ctc: { key: 'p.id', select: `s.site_code || ' · ' || s.name AS title, concat_ws(' ', s.name, u.summary, u.impact, u.next_action) AS text,
+    p.site_id AS parent`, where: `FROM reporting_periods p JOIN sites s ON s.team_id=p.team_id AND s.id=p.site_id
+    LEFT JOIN site_updates u ON u.team_id=p.team_id AND u.period_id=p.id WHERE p.team_id=?` },
+  ndp: { key: 'id', select: `title, concat_ws(' ', title, problem, team_use) AS text, NULL AS parent`, where: 'FROM ndp_proposals WHERE team_id=?' },
+  community: { key: 'id', select: `title, concat_ws(' ', title, body) AS text, NULL AS parent`,
+    where: 'FROM community_topics WHERE team_id=? AND hidden_at IS NULL' },
+  skill: { key: 'id', select: `title, concat_ws(' ', title, description) AS text, NULL AS parent, starts_on, ends_on`,
+    where: 'FROM skill_demands WHERE team_id=?' },
 };
 
 async function helpSource(db, user, kind, id) {
   if (!Object.hasOwn(sourceQueries, kind)) fail(400, 'ไม่รู้จักรายการต้นทาง');
-  const row = await first(db, sourceQueries[kind], user.team_id, textField(id, 'รายการต้นทาง', 100));
+  const { select, where, key } = sourceQueries[kind];
+  const row = await first(db, `SELECT ${select} ${where} AND ${key}=?`, user.team_id, textField(id, 'รายการต้นทาง', 100));
   if (!row) notFound();
   return { kind, id, ...row };
+}
+
+async function helpSources(db, user, rows) {
+  const wanted = new Map();
+  for (const { source_kind: kind, source_id: id } of rows) {
+    if (!kind) continue;
+    if (!wanted.has(kind)) wanted.set(kind, new Set());
+    wanted.get(kind).add(id);
+  }
+  const found = new Map();
+  await Promise.all([...wanted].map(async ([kind, ids]) => {
+    const { select, where, key } = sourceQueries[kind];
+    const matches = await all(db, `SELECT ${key} AS id,${select} ${where} AND ${key} IN (SELECT value FROM json_array_elements_text(?::json))`,
+      user.team_id, JSON.stringify([...ids]));
+    for (const { id, title, parent } of matches) found.set(kind + ':' + id, { kind, id, title, parent });
+  }));
+  return found;
 }
 
 async function listRequests(db, user) {
@@ -27,12 +48,17 @@ async function listRequests(db, user) {
       JOIN help_requests r ON r.team_id=e.team_id AND r.id=e.request_id JOIN users u ON u.id=e.actor_id
       WHERE ${mine} ORDER BY e.created_at,e.id`, ...bindings),
   ]);
-  return Promise.all(rows.map(async (row) => ({
+  const sources = await helpSources(db, user, rows);
+  const history = new Map();
+  for (const event of events) {
+    if (!history.has(event.request_id)) history.set(event.request_id, []);
+    history.get(event.request_id).push(event);
+  }
+  return rows.map((row) => ({
     ...row,
-    source: row.source_kind ? await helpSource(db, user, row.source_kind, row.source_id)
-      .then(({ kind, id, title, parent }) => ({ kind, id, title, parent }), () => null) : null,
-    events: events.filter((event) => event.request_id === row.id),
-  })));
+    source: sources.get(row.source_kind + ':' + row.source_id) ?? null,
+    events: history.get(row.id) ?? [],
+  }));
 }
 
 const helpEvent = (db, user, requestId, status, note, now) => db.prepare(`INSERT INTO help_request_events(id,team_id,request_id,actor_id,status,note,created_at)

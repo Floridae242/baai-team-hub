@@ -118,9 +118,12 @@ async function suggestSimilar(input) {
   if (!title) return holder.replaceChildren();
   try {
     const { similar } = await request('/api/skills-similar?' + new URLSearchParams({ title }));
+    // The name changed while this was on its way: its own answer is coming.
+    if (input.value.trim() !== title) return;
     holder.innerHTML = similar.length ? `<div class="latest-version"><p>มีหัวข้อชื่อใกล้เคียง ใช้หัวข้อเดิมแล้วเพิ่มความต้องการของคุณในหัวข้อนั้นได้</p>
       ${similar.map((item) => `<p>${textLink(link('skills', { id: item.id }), `${item.title} · ${range(item)}`)}</p>`).join('')}</div>` : '';
   } catch (error) {
+    if (input.value.trim() !== title) return;
     holder.textContent = 'ตรวจชื่อใกล้เคียงไม่สำเร็จ: ' + error.message;
   }
 }

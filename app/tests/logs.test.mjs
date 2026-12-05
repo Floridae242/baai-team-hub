@@ -162,6 +162,25 @@ test('an admin note keeps its author, time and earlier text, and survives log cl
   assert.equal((await rows('SELECT count(*) AS total FROM admin_notes'))[0].total, 1);
 });
 
+test('a large backlog of old events is removed in bounded statements', async (t) => {
+  const { db, rows } = await setup(t);
+  await db.exec(`INSERT INTO system_events(at,last_at,environment,version,module,level,code,outcome)
+    SELECT '2000-01-01T00:00:00.000Z','2000-01-01T00:00:00.000Z','test','v1','app','info','OLD','success' FROM generate_series(1,11000)`);
+  const removed = [];
+  const counting = { prepare: (sql) => {
+    const statement = db.prepare(sql);
+    if (!sql.startsWith('DELETE FROM system_events')) return statement;
+    return { bind: (...values) => ({ run: async () => {
+      const result = await statement.bind(...values).run();
+      removed.push(result.meta.changes);
+      return result;
+    } }) };
+  } };
+  assert.equal((await cleanupEvents(counting, {}, 'v1')).removed, 11000);
+  assert.deepEqual(removed, [5000, 5000, 1000]);
+  assert.equal((await rows("SELECT count(*) AS total FROM system_events WHERE code='OLD'"))[0].total, 0);
+});
+
 test('a log that cannot be written does not change the answer, and the status page says so', async (t) => {
   const { db, call, ok } = await setup(t);
   await db.exec('ALTER TABLE system_events RENAME COLUMN code TO code_gone');

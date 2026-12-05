@@ -48,33 +48,30 @@ async function notifyDeadline(tx, user, now, siteId, periodId) {
   await notify(tx, user, now, assignees.map((row) => [row.user_id, 'due']), { kind: 'site', id: siteId, anchor: 'p-' + periodId });
 }
 
-const noticeTitles = {
-  site: "SELECT site_code || ' · ' || name AS title FROM sites WHERE team_id=? AND id=?",
-  ndp: 'SELECT title FROM ndp_proposals WHERE team_id=? AND id=?',
-  skill: 'SELECT title FROM skill_demands WHERE team_id=? AND id=?',
-};
-
-async function noticeTitle(db, user, row) {
-  const found = row.topic_kind === 'help' ?
-    await first(db, 'SELECT title,recipient_id FROM help_requests WHERE team_id=? AND id=? AND (requester_id=? OR recipient_id=?)',
-      user.team_id, row.topic_id, user.id, user.id) :
-    await first(db, noticeTitles[row.topic_kind], user.team_id, row.topic_id);
-  return found && { title: found.title, received: found.recipient_id === user.id };
-}
+// One statement for the whole page. Each title is joined under the reader's team, and a help request only
+// when the reader is one of its two people, so a notice whose target they may not read has no title.
+const noticeList = `
+  SELECT n.id,n.type,n.topic_kind,n.topic_id,n.anchor,n.events,n.created_at,n.read_at,u.display_name AS actor_name,
+    CASE n.topic_kind WHEN 'site' THEN s.site_code || ' · ' || s.name WHEN 'ndp' THEN p.title
+      WHEN 'skill' THEN d.title ELSE h.title END AS title,
+    h.recipient_id
+  FROM (SELECT * FROM notifications WHERE team_id=? AND user_id=? ORDER BY created_at DESC,id LIMIT 100) n
+  JOIN users u ON u.id=n.actor_id
+  LEFT JOIN sites s ON n.topic_kind='site' AND s.team_id=n.team_id AND s.id=n.topic_id
+  LEFT JOIN ndp_proposals p ON n.topic_kind='ndp' AND p.team_id=n.team_id AND p.id=n.topic_id
+  LEFT JOIN skill_demands d ON n.topic_kind='skill' AND d.team_id=n.team_id AND d.id=n.topic_id
+  LEFT JOIN help_requests h ON n.topic_kind='help' AND h.team_id=n.team_id AND h.id=n.topic_id
+    AND (h.requester_id=n.user_id OR h.recipient_id=n.user_id)
+  ORDER BY n.created_at DESC,n.id`;
 
 async function listNotifications(db, user) {
   await requireActor(db, user);
   const [rows, muted] = await Promise.all([
-    all(db, `SELECT n.id,n.type,n.topic_kind,n.topic_id,n.anchor,n.events,n.created_at,n.read_at,u.display_name AS actor_name
-      FROM notifications n JOIN users u ON u.id=n.actor_id WHERE n.team_id=? AND n.user_id=?
-      ORDER BY n.created_at DESC,n.id LIMIT 100`, user.team_id, user.id),
+    all(db, noticeList, user.team_id, user.id),
     mutedTypes(db, user.team_id, user.id),
   ]);
-  const items = [];
-  for (const row of rows) {
-    const found = await noticeTitle(db, user, row);
-    if (found) items.push({ ...row, ...found });
-  }
+  const items = rows.filter((row) => row.title !== null)
+    .map(({ recipient_id, ...row }) => ({ ...row, received: recipient_id === user.id }));
   return { items, muted };
 }
 

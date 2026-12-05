@@ -39,12 +39,21 @@ export async function runJob(db, env, name, work, version) {
   }
 }
 
+// Rows per delete, so a large backlog stays well inside the server's statement timeout.
+const CLEANUP_BATCH = 5000;
+
 // Only technical events age out. An event an admin wrote a note on is kept; notes and the audit log are never touched.
 export function cleanupEvents(db, env, version) {
   return runJob(db, env, 'LOG_CLEANUP', async () => {
     const before = new Date(Date.now() - retentionDays(env) * 86400000).toISOString();
-    const result = await db.prepare(`DELETE FROM system_events WHERE last_at<?
-      AND NOT EXISTS (SELECT 1 FROM admin_notes n WHERE n.event_id=system_events.id)`).bind(before).run();
-    return { removed: result.meta.changes, days: retentionDays(env) };
+    const batch = db.prepare(`DELETE FROM system_events WHERE id IN (SELECT id FROM system_events WHERE last_at<?
+      AND NOT EXISTS (SELECT 1 FROM admin_notes n WHERE n.event_id=system_events.id) LIMIT ${CLEANUP_BATCH})`);
+    let removed = 0;
+    let changes;
+    do {
+      ({ meta: { changes } } = await batch.bind(before).run());
+      removed += changes;
+    } while (changes === CLEANUP_BATCH);
+    return { removed, days: retentionDays(env) };
   }, version);
 }

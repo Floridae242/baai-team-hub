@@ -28,7 +28,7 @@ const supportContact = (env) => String(env.BAAI_SUPPORT_CONTACT || '').slice(0, 
 const uploadsOn = (env) => env.BAAI_FILE_UPLOADS !== 'off';
 
 // PostgreSQL reports a code and a constraint name; anything else stays a 500.
-function databaseFailure({ code, constraint }) {
+function databaseFailure({ code, constraint, message }) {
   if (constraint === 'reporting_period_overlap' || constraint === 'reporting_periods_start_unique') {
     return [409, constraint === 'reporting_periods_start_unique' ?
       'ไซต์นี้มีรอบที่เริ่มวันเดียวกันแล้ว (รวมที่อยู่ในถังขยะ) กู้คืนรอบนั้นหรือเลือกวันอื่น' : 'รอบรายงานทับกับรอบที่มีอยู่ของไซต์นี้'];
@@ -36,6 +36,8 @@ function databaseFailure({ code, constraint }) {
   if (constraint === 'sites_code_unique') return [409, 'รหัสไซต์นี้มีอยู่ในทีมแล้ว (รวมที่อยู่ในถังขยะ) กู้คืนหรือใช้รหัสอื่น'];
   if (code === '40001' || code === '40P01') return [409, conflictMessage];
   if (code === '22021') return [400, unsupportedText];
+  // A statement past the server's time limit, or no connection free in time. Nothing was committed by it.
+  if (code === '57014' || message === 'timeout exceeded when trying to connect') return [503, 'ฐานข้อมูลตอบช้า กรุณารอสักครู่แล้วลองอีกครั้ง'];
   return null;
 }
 

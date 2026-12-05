@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPglite, retrying, toPositional } from '../db/adapter.mjs';
+import { createPglite, createPostgres, retrying, toPositional } from '../db/adapter.mjs';
 import { migrate } from '../db/migrate.mjs';
 
 async function scratch(t) {
@@ -117,4 +117,16 @@ test('a reply moves topic activity forward and never backward', async (t) => {
   };
   assert.equal(await activity('r1', '2030-01-01'), '2030-01-02');
   assert.equal(await activity('r2', '2030-01-03'), '2030-01-03');
+});
+
+// Against a real server only: PGlite has no JIT compiler and no connection options.
+test('the server connection turns JIT off and limits how long a statement may run', { skip: !process.env.TEST_DATABASE_URL }, async (t) => {
+  const db = createPostgres({ connectionString: process.env.TEST_DATABASE_URL, ssl: false, statementTimeoutMs: 200 });
+  t.after(() => db.close());
+  const setting = async (name) => (await db.prepare('SELECT current_setting(?) AS value').bind(name).first()).value;
+  assert.equal(await setting('jit'), 'off');
+  assert.equal(await setting('statement_timeout'), '200ms');
+  await assert.rejects(db.prepare('SELECT pg_sleep(1)').bind().first(), { code: '57014' });
+  await assert.rejects(db.transaction((tx) => tx.prepare('SELECT pg_sleep(1)').bind().first()), { code: '57014' });
+  assert.equal(await setting('jit'), 'off', 'the connection is usable again');
 });
