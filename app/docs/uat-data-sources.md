@@ -15,7 +15,7 @@
 | ข้อมูลสมมติ (`scripts/seed.mjs`, `scripts/dev.mjs`) | ใช้ได้ | ไม่อยู่ใน image |
 | ฐานข้อมูล | PGlite ในเครื่อง | PostgreSQL ของ UAT (`DATABASE_URL`) |
 
-โค้ดที่ต่างกันอยู่ใน `worker/modes-dev.js` กับ `worker/modes-uat.js` และ `ui/modes-dev.js` กับ `ui/modes-uat.js`
+โค้ดที่ต่างกันอยู่ใน `worker/core/modes-dev.js` กับ `worker/core/modes-uat.js` และ `ui/core/modes-dev.js` กับ `ui/core/modes-uat.js`
 `scripts/check-uat-artifact.mjs` ทำให้ build ล้มเหลวถ้า artifact ยังมีข้อความที่มีเฉพาะในโค้ดทดลอง
 
 ## ที่มาของข้อมูลแต่ละหน้า
@@ -41,4 +41,4 @@
 
 ## ค่าที่เขียนคงที่ในโค้ดและต้องยืนยันก่อน UAT
 
-ที่อยู่ ZG SAP Sync Hub อยู่ใน `worker/hub.js` ถ้า UAT ใช้ที่อื่นต้องแก้และ build ใหม่
+ที่อยู่ ZG SAP Sync Hub อยู่ใน `worker/core/hub.js` ถ้า UAT ใช้ที่อื่นต้องแก้และ build ใหม่

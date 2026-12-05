@@ -11,7 +11,7 @@
 | 2 | Azure: ที่รัน container (App Service หรือ Container Apps), registry, PostgreSQL 18, secret store และสิทธิ์ผู้ดำเนินการ | IT / DevSecOps |
 | 3 | Entra app registration แบบ single tenant: tenant ID, client ID, client secret, Web redirect `https://<hostname>/auth/callback`, กลุ่มที่ assign และ Conditional Access | IT |
 | 4 | คีย์ ZG SAP Sync Hub ที่ออกใหม่ scope `employee:basic` | เจ้าของข้อมูล SAP |
-| 5 | ยืนยันที่อยู่ SAP Sync Hub ของ UAT ตอนนี้เขียนคงที่ใน `worker/hub.js` เป็น `https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net` ถ้า UAT ใช้ที่อื่นต้องแก้โค้ดและ build ใหม่ | เจ้าของ SAP Sync Hub |
+| 5 | ยืนยันที่อยู่ SAP Sync Hub ของ UAT ตอนนี้เขียนคงที่ใน `worker/core/hub.js` เป็น `https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net` ถ้า UAT ใช้ที่อื่นต้องแก้โค้ดและ build ใหม่ | เจ้าของ SAP Sync Hub |
 | 6 | รหัสบัญชีผู้ดูแลคนแรก รายชื่อสมาชิกนำร่องพร้อมบทบาท และบัญชีผู้ทดสอบที่ครบทั้งผู้ดูแล หัวหน้าทีม และสมาชิก | Team Lead |
 | 7 | ช่องทางรับแจ้งปัญหา (`BAAI_SUPPORT_CONTACT`) | Team Lead |
 | 8 | นโยบายสแกนมัลแวร์และการเก็บไฟล์ ก่อนเปิด `BAAI_FILE_UPLOADS=on` | IT Security |
@@ -96,7 +96,7 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 
 - ฟอนต์: ไม่มีไฟล์ฟอนต์ ใช้ฟอนต์ไทยของเครื่องผู้ใช้ (FC Rainbow ถูกถอดเพราะระบุ Non-commercial)
 - ภาพ: มาสคอต ไอคอน และภาพพื้นหลังมาจากชุดไฟล์ที่เจ้าของงานให้มา **ชุดไฟล์ไม่มีข้อความอนุญาตหรือสัญญาสิทธิ์** ต้องให้เจ้าของงานยืนยันก่อนใช้จริง
-- โค้ดของโหมดทดลองและ Google อยู่ในซอร์สสำหรับพัฒนา (`worker/modes-dev.js`, `ui/modes-dev.js`) แต่**ไม่อยู่ใน artifact ที่ deploy** และ server รับเฉพาะ `entra` ตัด header ตัวตนจาก client (มีเทสต์ใน `tests/uat-artifact.test.mjs`, `tests/server.test.mjs`, `tests/uat.test.mjs`) ที่มาของข้อมูลแต่ละหน้าอยู่ใน [uat-data-sources.md](uat-data-sources.md)
+- โค้ดของโหมดทดลองและ Google อยู่ในซอร์สสำหรับพัฒนา (`worker/core/modes-dev.js`, `ui/core/modes-dev.js`) แต่**ไม่อยู่ใน artifact ที่ deploy** และ server รับเฉพาะ `entra` ตัด header ตัวตนจาก client (มีเทสต์ใน `tests/uat-artifact.test.mjs`, `tests/server.test.mjs`, `tests/uat.test.mjs`) ที่มาของข้อมูลแต่ละหน้าอยู่ใน [uat-data-sources.md](uat-data-sources.md)
 
 ## ที่ซ้อมแล้วบนเครื่อง (4 ธ.ค. 2569)
 

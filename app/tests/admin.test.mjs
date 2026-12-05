@@ -56,7 +56,7 @@ test('only managers of this team reach the Admin Center, and people and system s
     assert.equal((await req(path, 'demo-lead', body)).status, adminOnly.includes(path) ? 403 : 200, path);
     assert.equal((await req(path, 'demo-admin', body)).status, 200, path);
   }
-  const source = readFileSync('worker/admin-system.js', 'utf8').match(/\/api\/admin\/[a-z]+/g);
+  const source = readFileSync('worker/admin/admin-system.js', 'utf8').match(/\/api\/admin\/[a-z]+/g);
   assert.deepEqual([...new Set(source)].sort(), routes.map(([path]) => '/api/' + path.split('?')[0]).sort());
 });
 
@@ -242,11 +242,11 @@ test('the log filters by person and date and keeps before and after values', asy
 });
 
 test('every audit action in the source belongs to a module', () => {
-  const worker = readdirSync('worker').filter((file) => file.endsWith('.js') && !file.startsWith('admin-'));
+  const worker = readdirSync('worker', { recursive: true }).filter((file) => file.endsWith('.js') && !/(^|\/)admin-/.test(file));
   const used = worker.flatMap((file) => readFileSync('worker/' + file, 'utf8')
     .match(/'(?:(?:ctc|ndp|skills|knowledge|community|portfolio|team|export|member)\.[a-z_.]+|member_[a-z_]+|admin_bootstrapped)'/g) ?? []);
-  const registry = [...readFileSync('worker/admin-actions.js', 'utf8').matchAll(/\[\s*'(?:members|edit|archive)'.*'([a-z_.]+)'\],?\n/g)].map((match) => `'${match[1]}'`);
-  const mapped = readFileSync('worker/admin-system.js', 'utf8').split('const auditModules')[0];
+  const registry = [...readFileSync('worker/admin/admin-actions.js', 'utf8').matchAll(/\[\s*'(?:members|edit|archive)'.*'([a-z_.]+)'\],?\n/g)].map((match) => `'${match[1]}'`);
+  const mapped = readFileSync('worker/admin/admin-system.js', 'utf8').split('const auditModules')[0];
   assert.ok(registry.length >= 25);
   for (const name of [...used, ...registry, "'export.csv'"]) {
     assert.ok(mapped.includes(name + ': [') || mapped.includes(name.slice(1, -1) + ': ['), name + ' has no module');

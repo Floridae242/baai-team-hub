@@ -236,11 +236,10 @@ docker run --rm -e DATABASE_URL baai-team-hub:<รุ่น> node scripts/migrat
 
 ## โครงสร้างโค้ด
 
-- `ui/` หน้าเว็บ ฟอร์ม สถานะการบันทึก และ CSS ของต้นแบบที่ปรับสำหรับหน้าจอมือถือ
-- `ui/assets/` ภาพ ไอคอน และสีจากชุด Pixel Manhwa Motion Kit รวมเข้า Worker ตอน build หน้า Login และภาพรวมใช้ฉากออฟฟิศ Bee ภาพบันทึกสำเร็จใช้ APNG แบบเล่นหนึ่งครั้ง และแสดงภาพนิ่งเมื่อผู้ใช้เลือก Reduce Motion
-- `worker/` การตรวจตัวตนและสิทธิ์ API การตรวจข้อมูล การค้นและบันทึกที่จำกัดขอบเขตตามทีม
-- `db/` ตัวเชื่อม PostgreSQL/PGlite และ SQL migrations
-- `server.mjs`, `Dockerfile` ตัวรันบน Azure
-- `worker/google.js` ลงชื่อเข้าใช้ด้วย Google · `worker/social.js` กับ `ui/social.js` ถูกใจ บันทึกไว้อ่าน และความคิดเห็น
-- `scripts/` build, local server, migrate และ seed
-- `tests/` ทดสอบ Worker, การลงชื่อเข้าใช้ Entra, การตรวจปลายทาง และการใช้งานผ่าน Chromium
+เริ่มที่ **[คู่มือเริ่มพัฒนา](docs/developer-guide.md)**: คำสั่ง แผนที่โฟลเดอร์ จุดเริ่มแก้ และเส้นทางตัวอย่าง
+
+- `ui/<ฟีเจอร์>/` หน้าเว็บและ CSS ของฟีเจอร์ · `ui/core/` ส่วนกลาง · `ui/styles/` CSS กลาง · `ui/assets/` ภาพและสีชุด Pixel Manhwa
+- `worker/<ฟีเจอร์>/` API กติกาและสิทธิ์ · `worker/routes.js` ตารางที่อยู่ · `worker/index.js` ทางเข้า
+- `shared/` ใช้ทั้งสองฝั่ง · `db/` PostgreSQL/PGlite และ migrations · `server.mjs`, `Dockerfile` ตัวรันบน Azure
+- `scripts/` build (`sources.mjs` คือลำดับไฟล์) server ในเครื่อง migrate และ seed
+- `tests/` ทดสอบตามฟีเจอร์และเส้นทางในเบราว์เซอร์
