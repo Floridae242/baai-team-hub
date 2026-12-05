@@ -20,8 +20,14 @@ test('page assets are addressed by build and only that address is cached for goo
     for (const stale of ['', '?v=000000000000']) assert.equal((await get(`/assets/${name}${stale}`)).headers.get('cache-control'), 'no-store');
   }
   const script = await (await get('/assets/team-hub.js')).text();
+  // The React pages are asked for by the shell, by the same build.
+  assert.ok(script.includes(`/assets/team-hub-react.js?v=${worker.version}`));
+  assert.equal((await get(`/assets/team-hub-react.js?v=${worker.version}`)).headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.equal((await get('/assets/team-hub-react.js')).headers.get('cache-control'), 'no-store');
+  const react = await (await get('/assets/team-hub-react.js')).text();
+  assert.doesNotMatch(react, /process\.env|react-dom\.development/);
   const style = await (await get('/assets/team-hub.css')).text();
-  for (const text of [html, script, style]) {
+  for (const text of [html, script, style, react]) {
     const unversioned = text.match(/\/assets\/baai\/pixel\/[^'"`()\s]+?\.(?:png|webp|apng)(?!\?v=)/g);
     assert.equal(unversioned, null);
   }

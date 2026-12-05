@@ -89,6 +89,7 @@ async function handle(request, env) {
       if (url.pathname === '/' || url.pathname === '/login') return asset(HTML, 'text/html');
       if (url.pathname === '/assets/team-hub.css') return asset(CSS, 'text/css', url);
       if (url.pathname === '/assets/team-hub.js') return asset(JS, 'text/javascript', url);
+      if (url.pathname === '/assets/team-hub-react.js') return asset(REACT_JS, 'text/javascript', url);
       if (Object.hasOwn(MEDIA, url.pathname)) return media(url);
     }
     // Ids the request named; the log keeps only one that is a record of this team.

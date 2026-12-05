@@ -108,33 +108,3 @@ async function saveTeamSetting(db, user, now, body) {
     return { ok: true };
   });
 }
-
-// Deadlines only, and only for rounds with no report; period ranges and submission times stay.
-async function shiftDeadlines(db, user, now, body) {
-  if (!isManager(user)) forbidden();
-  const periodId = textField(body.period_id, 'รอบรายงาน', 100);
-  const scope = choice(body.scope, ['one', 'following', 'all'], 'ขอบเขตการเลื่อน');
-  const days = Number.isInteger(body.days) && body.days !== 0 && Math.abs(body.days) <= 60 ? body.days :
-    fail(400, 'ระบุจำนวนวันที่เลื่อน -60 ถึง 60 และไม่เป็น 0');
-  const expected = Array.isArray(body.expected) ? body.expected.map(String).sort().join() : '';
-  return db.transaction(async (tx) => {
-    await requireActor(tx, user, 'manager');
-    const target = await first(tx, 'SELECT site_id,starts_on FROM reporting_periods WHERE team_id=? AND id=?', user.team_id, periodId);
-    if (!target) notFound();
-    const open = await all(tx, `SELECT p.id,p.starts_on,p.due_at FROM reporting_periods p
-      WHERE p.team_id=? AND p.site_id=? AND p.waived=0
-        AND NOT EXISTS (SELECT 1 FROM site_updates u WHERE u.team_id=p.team_id AND u.period_id=p.id)
-      ORDER BY p.starts_on,p.id`, user.team_id, target.site_id);
-    const affected = open.filter((row) => scope === 'all' || (scope === 'one' ? row.id === periodId : row.starts_on >= target.starts_on));
-    if (!affected.length) fail(409, 'ไม่มีรอบที่ยังไม่ส่งให้เลื่อน');
-    if (affected.map((row) => row.id).sort().join() !== expected) conflict();
-    const changes = affected.map((row) => ({ id: row.id, from: row.due_at, to: new Date(Date.parse(row.due_at) + days * 86400000).toISOString() }));
-    for (const change of changes) {
-      await tx.prepare('UPDATE reporting_periods SET due_at=? WHERE team_id=? AND id=?').bind(change.to, user.team_id, change.id).run();
-    }
-    await auditEvent(tx, user, now, 'ctc.deadlines.shift', target.site_id, { scope, days, changes,
-      before: { due_at: changes.map((change) => change.from) }, after: { due_at: changes.map((change) => change.to), days } });
-    await notifyDeadline(tx, user, now, target.site_id, changes[0].id);
-    return { changed: changes.length };
-  });
-}

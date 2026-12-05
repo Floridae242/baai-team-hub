@@ -1,4 +1,8 @@
 // Which address reads or writes what. Permission checks live in each feature function.
+// BAAI_LEGACY_PAGES turns a page moved to React back to its old screen without a new release.
+const legacyPages = (env) => env.BAAI_LEGACY_PAGES ?
+  { legacy_pages: String(env.BAAI_LEGACY_PAGES).split(',').map((name) => name.trim()).filter(Boolean) } : {};
+
 async function readRoute(url, db, user, now, demo, auth, employee, env) {
   if (url.pathname === '/api/state') {
     const [state, community] = await Promise.all([readState(db, user, now), listCommunity(db, user, new URLSearchParams(), 3)]);
@@ -7,7 +11,7 @@ async function readRoute(url, db, user, now, demo, auth, employee, env) {
       readPreferences(db, user), listRequests(db, user), listTasks(db, user), unreadCount(db, user),
       first(db, 'SELECT status,until_on,topics,note FROM help_availability WHERE team_id=? AND user_id=?', user.team_id, user.id),
     ]);
-    return { ...state, preferences, requests, tasks, unread, availability, demo, auth, employee, support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }) =>
+    return { ...state, preferences, requests, tasks, unread, availability, demo, auth, employee, ...legacyPages(env), support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }) =>
       ({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id })) };
   }
   if (url.pathname === '/api/me/cm-stats') return myCoachStats(env, employee);

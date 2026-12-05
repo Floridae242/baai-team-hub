@@ -122,7 +122,7 @@ test('lesson progress is kept per person and stripped to known fields', async (t
 
 test('UI scripts share one scope, so no top-level name is declared twice', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
-  const files = (await readdir(new URL('../ui/', import.meta.url), { recursive: true })).filter((name) => name.endsWith('.js'));
+  const files = (await readdir(new URL('../ui/', import.meta.url), { recursive: true })).filter((name) => /\.(js|ts)$/.test(name));
   const declared = async (file) => [...(await readFile(new URL('../ui/' + file, import.meta.url), 'utf8'))
     .matchAll(/^(?:async )?(?:function\*? |const |let |var |class )([A-Za-z0-9_$]+)/gm)].map(([, name]) => name);
   // Each build takes one of the two mode files.

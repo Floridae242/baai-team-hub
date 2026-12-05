@@ -2,7 +2,7 @@
 
 Knowledge Hub ให้สมาชิก BAAI ของ ZyGen แชร์ Insight, Research, POC และ AAR ค้นบทเรียน เปิดเอกสารต้นฉบับ และรู้ว่าควรถามใคร เริ่มจาก **ภาพรวม**, **คลังความรู้**, **AAR** และ **รายการของฉัน** งานชุมชน รายงานไซต์ CTC ข้อเสนอ NDP และการประเมินทักษะยังเปิดได้ตามสิทธิ์ โหมดทดลองเปิดเมนูเหล่านี้ไว้ ทีม BAAI กำหนดลำดับการนำไปใช้ในรอบนำร่อง
 
-แอปใช้ JavaScript รันบน Node.js และเก็บข้อมูลใน PostgreSQL (โหมดทดลองและชุดทดสอบใช้ PGlite ซึ่งเป็น PostgreSQL ที่รันในโปรเซสเดียวกัน) ปลายทางที่เตรียมไว้คือ Azure ยังไม่ได้ deploy จริง ยังไม่ได้เชื่อมต่อ SQL Server ข้อมูลอยู่ในขอบเขต membership และใช้ทีม `baai` เป็นค่าเริ่มต้น
+แอปใช้ JavaScript รันบน Node.js (กำลังย้ายเป็น TypeScript และ React ทีละหน้า เริ่มที่ปฏิทินงาน) และเก็บข้อมูลใน PostgreSQL (โหมดทดลองและชุดทดสอบใช้ PGlite ซึ่งเป็น PostgreSQL ที่รันในโปรเซสเดียวกัน) ปลายทางที่เตรียมไว้คือ Azure ยังไม่ได้ deploy จริง ยังไม่ได้เชื่อมต่อ SQL Server ข้อมูลอยู่ในขอบเขต membership และใช้ทีม `baai` เป็นค่าเริ่มต้น
 
 ## สถานะส่งมอบ
 
@@ -47,6 +47,10 @@ BAAI_DEMO_DB=.local/second-demo-pg PORT=4174 npm run dev
 ## build สำหรับ UAT
 
 `npm run build:uat` สร้าง `dist-uat/` ที่เข้าใช้ได้ด้วย Microsoft Entra เท่านั้น ไม่มีบัญชีทดลอง Google หรือหน้าตัวอย่าง และรันตัวตรวจต่อท้าย Dockerfile ใช้คำสั่งนี้ `npm run build` และ `npm run dev` ยังเป็นรุ่นสำหรับพัฒนา ดู[ที่มาของข้อมูลแต่ละหน้า](docs/uat-data-sources.md)
+
+## TypeScript และ React (กำลังย้ายทีละหน้า)
+
+หน้า **ปฏิทินงาน** เป็น React + TypeScript (`web/`) และโค้ดฝั่ง server ของปฏิทินเป็น TypeScript (`worker/calendar/`) หน้าอื่นยังเป็น JavaScript เดิม `npm run build`, `npm run dev` และ `npm run build:uat` สร้างทั้งสองส่วนด้วยคำสั่งเดียว ตรวจ type ด้วย `npm run typecheck` (`build:uat` รันให้ `build` และ `dev` ไม่รัน) อ่านสถานะ แผนที่ระบบ วิธีกลับหน้าเดิม และลำดับถัดไปที่ [docs/stack-migration.md](docs/stack-migration.md)
 
 ## ทดสอบและตรวจ build
 
@@ -241,6 +245,7 @@ docker run --rm -e DATABASE_URL baai-team-hub:<รุ่น> node scripts/migrat
 
 - `ui/<ฟีเจอร์>/` หน้าเว็บและ CSS ของฟีเจอร์ · `ui/core/` ส่วนกลาง · `ui/styles/` CSS กลาง · `ui/assets/` ภาพและสีชุด Pixel Manhwa
 - `worker/<ฟีเจอร์>/` API กติกาและสิทธิ์ · `worker/routes.js` ตารางที่อยู่ · `worker/index.js` ทางเข้า
+- `web/<ฟีเจอร์>/` หน้าที่ย้ายเป็น React + TypeScript · `shared/types/` types ของ API · `types/` ประกาศฟังก์ชัน JavaScript ที่ TypeScript เรียก
 - `shared/` ใช้ทั้งสองฝั่ง · `db/` PostgreSQL/PGlite และ migrations · `server.mjs`, `Dockerfile` ตัวรันบน Azure
 - `scripts/` build (`sources.mjs` คือลำดับไฟล์) server ในเครื่อง migrate และ seed
 - `tests/` ทดสอบตามฟีเจอร์และเส้นทางในเบราว์เซอร์

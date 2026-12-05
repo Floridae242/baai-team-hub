@@ -252,14 +252,3 @@ async function saveSiteProfile(db, user, now, siteId, body) {
     return { id: siteId };
   });
 }
-
-// Tasks with a date or an owner, for the calendar and "my work".
-const listTasks = (db, user) => all(db, `
-  SELECT e.id,e.topic_kind,e.topic_id,e.title,e.type,e.owner_id,e.due_on,e.status,o.display_name AS owner_name,
-    COALESCE(s.site_code || ' · ' || s.name,p.title,d.title) AS topic_title
-  FROM topic_entries e LEFT JOIN users o ON o.id=e.owner_id
-  LEFT JOIN sites s ON e.topic_kind='site' AND s.team_id=e.team_id AND s.id=e.topic_id
-  LEFT JOIN ndp_proposals p ON e.topic_kind='ndp' AND p.team_id=e.team_id AND p.id=e.topic_id
-  LEFT JOIN skill_demands d ON e.topic_kind='skill' AND d.team_id=e.team_id AND d.id=e.topic_id
-  WHERE e.team_id=? AND e.status<>'archived' AND (e.due_on IS NOT NULL OR e.owner_id IS NOT NULL)
-  ORDER BY e.due_on NULLS LAST,e.id LIMIT 500`, user.team_id);

@@ -35,6 +35,8 @@ image สร้างด้วย `npm run build:uat` จากซอร์ส�
 image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` และ dependency ที่ใช้รัน ไม่มีเทสต์ เอกสาร ฐานในเครื่อง หรือไฟล์ฟอนต์
 ตรวจว่า image มาจากซอร์สที่ส่งมอบ: `sha256sum dist/server/index.js` ใน image ต้องตรงกับค่าของ `dist-uat/server/index.js` ใน `RELEASE.txt` ของชุดส่งมอบ
 
+**ปฏิทินงานเป็น React:** ถ้าพบปัญหาหลัง deploy ตั้ง `BAAI_LEGACY_PAGES=calendar` แล้ว restart จะกลับไปหน้าเดิมโดยไม่ต้อง build ใหม่ ดู [การย้าย Tech Stack](stack-migration.md#กลับไปใช้หน้าเดิม) build ใน image รัน `tsc` และ Vite (ทดสอบแล้วบน `linux/amd64`)
+
 ## ลำดับ Deploy
 
 1. สร้างฐาน**ใหม่ที่ว่าง** แยกจากฐานทดลองทุกฐาน และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)

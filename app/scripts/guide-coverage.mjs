@@ -188,7 +188,11 @@ const read_ = (file) => readFileSync(new URL('../' + file, import.meta.url), 'ut
 const ui = sources('uat').ui;
 const { topics, pageNames } = vm.runInNewContext(ui.filter((file) => file.includes('ui/guide/topics-')).map(read_).join('\n') +
   '\n({ topics: guideTopics, pageNames: guidePageNames })', {});
-const screens = ui.filter((file) => !/ui\/guide\/(topics-|lessons)/.test(file)).map((file) => [file, read_(file).split('\n')]);
+// A page moved to React is looked up there first, but only for that page's own articles.
+const react = readdirSync(new URL('../web/', import.meta.url), { recursive: true }).filter((file) => file.endsWith('.tsx')).map((file) => 'web/' + file);
+const lines_ = (files) => files.map((file) => [file, read_(file).split('\n')]);
+const screens = lines_(ui.filter((file) => !/ui\/guide\/(topics-|lessons)/.test(file)));
+const screensOf = (page) => [...lines_(react.filter((file) => file.startsWith(`web/${page}/`))), ...screens];
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const matcher = (name) => new RegExp('^' + name.split('*').map(escapeRe).join('.*') + '$');
 const roleNames = { admin: 'ผู้ดูแล', lead: 'หัวหน้าทีม', member: 'สมาชิก', colleague: 'เพื่อนสมาชิก' };
@@ -208,7 +212,7 @@ const sourceOf = (name, topic) => {
   const asLabel = new RegExp(`['">\`]\\s*(\\+ |— |[0-9]+ )?${e}|${e}[^'"<\`\\n]{0,3}['"<\`]`);
   const hooks = (topic.hooks ?? '').split(' ').filter(Boolean).map((hook) => hook.slice(hook.indexOf(':') + 1));
   const found = [];
-  for (const [file, lines] of screens) {
+  for (const [file, lines] of screensOf(topic.page)) {
     lines.forEach((text, line) => {
       if (asLabel.test(text)) found.push({ at: `\`${file}:${line + 1}\``, hooked: hooks.some((hook) => text.includes(`'${hook}'`) || text.includes(`"${hook}"`)) });
     });

@@ -1,6 +1,6 @@
 // The help must keep up with the screens: a control that is added or renamed needs its article in the same change.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { sources } from '../scripts/sources.mjs';
@@ -9,7 +9,8 @@ const read = (file) => readFileSync(file, 'utf8');
 const guideFiles = sources('uat').ui.filter((file) => /ui\/guide\/(topics-|lessons)/.test(file));
 const { topics, lessons, pageNames } = vm.runInNewContext(
   guideFiles.map(read).join('\n') + '\n({ topics: guideTopics, lessons, pageNames: guidePageNames })', {});
-const code = sources('uat').ui.filter((file) => !file.startsWith('ui/guide/topics-')).map(read).join('\n');
+const react = readdirSync('web', { recursive: true }).filter((file) => file.endsWith('.tsx')).map((file) => 'web/' + file);
+const code = [...sources('uat').ui.filter((file) => !file.startsWith('ui/guide/topics-')), ...react].map(read).join('\n');
 const matches = (source, pattern) => [...source.matchAll(pattern)].map((match) => match[1]);
 
 // Controls that are never shown in the deployed app are described in docs/developer-guide.md instead.
@@ -20,7 +21,7 @@ const declaredHooks = () => {
   const dialogs = read('ui/core/dialogs.js');
   const forms = dialogs.slice(dialogs.indexOf('const forms = {'), dialogs.indexOf('function applySearch'));
   const hooks = [
-    ...matches(code, /data-action="([a-z-]+)"/g), ...matches(code, /\baction\('([a-z-]+)'/g), ...matches(code, /\bbutton\('([a-z-]+)', '/g),
+    ...matches(code, /data-action="([a-z-]+)"/g), ...matches(code, /<ActionButton action="([a-z-]+)"/g), ...matches(code, /\baction\('([a-z-]+)'/g), ...matches(code, /\bbutton\('([a-z-]+)', '/g),
     ...matches(events, /(?<![.\w])name === '([a-z-]+)'/g), ...matches(forms, /^ {2}'?([a-z][a-z-]*)'?(?::|,)/gm),
   ].map((name) => 'action:' + name);
   for (const [kind, pattern] of [['view', /viewButton\('([a-z-]+)'/g], ['pf', /data-pf-act="([a-z-]+)"/g], ['ev', /data-ev="([a-z-]+)"/g],
@@ -55,6 +56,7 @@ const named = (label) => shown.some((pattern) => pattern.test(label));
 test('button names written in the screens are the names the help uses', () => {
   const labels = [
     ...matches(code, /\baction\('[a-z-]+', '([^'$]+)'/g), ...matches(code, /viewButton\('[a-z-]+', '([^'$]+)'/g),
+    ...matches(code, /<(?:ActionButton|ButtonLink|TextLink)\b[^<]*>([^<{>]+)<\//g),
     ...matches(code.slice(code.indexOf('const admRowActions = {'), code.indexOf('const admNeedsOwner')), /: '([^']+)'/g),
   ];
   assert.deepEqual([...new Set(labels)].filter((label) => !named(label)), []);

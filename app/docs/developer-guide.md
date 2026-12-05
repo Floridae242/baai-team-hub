@@ -9,6 +9,8 @@
 | ติดตั้ง | `npm ci` |
 | เปิดชุดทดลอง (ข้อมูลสมมติ สลับบัญชีได้) | `npm run dev` → `http://localhost:4173` |
 | เปิดระบบเปล่า เข้าด้วย Google | `npm run start:fresh` (ต้องมี `.local/google.env` ตาม `google.env.example`) |
+| ตรวจ type (`web/`, `shared/types/`, `worker/**/*.ts`) | `npm run typecheck` |
+| ทดสอบเบราว์เซอร์กับหน้าเดิมของหน้าที่ย้ายแล้ว | `BAAI_TEST_LEGACY=1 node --test --test-concurrency=1 tests/views-browser.test.mjs tests/flex-browser.test.mjs` |
 | build แล้วทดสอบ API และตรรกะ | `npm run build && npm test` (`npm test` ไม่ build ให้) |
 | ทดสอบในเบราว์เซอร์ (ราว 10 นาที) | `npm run build && npm run test:ui` |
 | ทดสอบกับ PostgreSQL จริง (ต้องมี Docker) | `npm run test:pg` |
@@ -37,12 +39,15 @@
 | `admin` | Admin Center ถังขยะ Log | เหมือนกัน |
 | `styles` | CSS กลาง (`spacing.css` ต้องอยู่ท้ายสุด) | – |
 
+`web/` คือหน้าที่ย้ายเป็น React + TypeScript (ตอนนี้ `web/calendar/`) ใช้ `import` ตามปกติ Vite รวมเป็นไฟล์เดียว โครงหน้าเรียกผ่าน `ui/calendar/react.js` · `shared/types/` คือ types ของ API · ดู [การย้าย Tech Stack](stack-migration.md)
+
 `worker/index.js` คือทางเข้า (ไฟล์สาธารณะ ตัวตน สมาชิก ข้อผิดพลาด) · `worker/routes.js` บอกว่าที่อยู่ไหนเรียกฟังก์ชันไหน ·
 `shared/` ใช้ทั้งสองฝั่ง · `db/` การเชื่อมต่อและ migrations · `server.mjs` ตัวรันบน Azure
 
 ## กติกาของการ build ที่ต้องรู้ก่อนแก้
 
 - `scripts/sources.mjs` คือรายการและ **ลำดับ** ของไฟล์ทั้งหมด ไฟล์ใหม่ต้องเพิ่มที่นี่ (`tests/structure.test.mjs` ล้มถ้าลืม)
+- ไฟล์ `.ts` ใน `worker/` อยู่ใน scope เดียวกับ JavaScript (build ตัดเฉพาะ type) ใช้ได้แค่ `import type` ฟังก์ชัน JavaScript ที่เรียกต้องประกาศใน `types/worker-scope.d.ts`
 - ไฟล์ฝั่งเดียวกันถูกต่อเป็น scope เดียว ไม่มี `import`/`export` ชื่อระดับบนสุดซ้ำกันจะทับกันเงียบ ๆ (`tests/uat.test.mjs` กันไว้ฝั่ง `ui/`)
 - ค่า `const` ที่ใช้ตอนโหลดต้องอยู่ในไฟล์ที่มาก่อน และลำดับการผูก event เป็นไปตามลำดับไฟล์
 - `core/modes-dev.js` มีเฉพาะรุ่นพัฒนา `core/modes-uat.js` เป็นตัวแทนในรุ่น UAT ฟังก์ชันต้องมีครบทั้งคู่

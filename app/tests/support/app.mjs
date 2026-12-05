@@ -8,7 +8,8 @@ import { createDemoServer } from '../../scripts/dev.mjs';
 export const day = (offset) => new Date(Date.now() + 7 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
 export const heading = (page, name) => page.getByRole('heading', { name, exact: true });
 
-export async function open(t, width, height = 844, options = {}, demo = {}) {
+// allowFallback is for the tests that break the React bundle on purpose.
+export async function open(t, width, height = 844, { allowFallback = false, ...options } = {}, demo = {}) {
   const server = await createDemoServer(':memory:', demo);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -21,8 +22,21 @@ export async function open(t, width, height = 844, options = {}, demo = {}) {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  // Falling back to the old screen is quiet on purpose, so a test must not pass on it unnoticed.
+  page.on('console', (message) => {
+    if (!allowFallback && message.text().includes('React calendar unavailable')) errors.push(message.text());
+    if (message.text() === 'React page in a legacy run') errors.push(message.text());
+  });
+  if (process.env.BAAI_TEST_LEGACY) await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('[data-stack="react"]')) return;
+      observer.disconnect();
+      console.error('React page in a legacy run');
+    }).observe(document, { childList: true, subtree: true });
+  });
   t.after(() => assert.deepEqual(errors, []));
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  // BAAI_TEST_LEGACY=1 runs the same tests against the old screens of pages that have a React version.
+  await page.goto(`http://127.0.0.1:${server.address().port}/${process.env.BAAI_TEST_LEGACY ? '?ui=legacy' : ''}`);
   await heading(page, 'ภาพรวมทีม').waitFor();
   const go = async (hash, title) => {
     await page.evaluate((next) => { location.hash = next; }, hash);

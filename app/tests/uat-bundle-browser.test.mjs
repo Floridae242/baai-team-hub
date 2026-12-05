@@ -8,7 +8,8 @@ import { heading, open } from './support/app.mjs';
 execFileSync(process.execPath, ['scripts/build.mjs', '--uat'], { cwd: new URL('..', import.meta.url), stdio: 'pipe' });
 const { default: worker } = await import('../dist-uat/server/index.js');
 const asset = async (name) => (await worker.fetch(new Request('https://x.test/assets/' + name), {})).text();
-const bundle = { 'team-hub.js': ['text/javascript', await asset('team-hub.js')], 'team-hub.css': ['text/css', await asset('team-hub.css')] };
+const bundle = { 'team-hub.js': ['text/javascript', await asset('team-hub.js')], 'team-hub.css': ['text/css', await asset('team-hub.css')],
+  'team-hub-react.js': ['text/javascript', await asset('team-hub-react.js')] };
 
 const pages = ['#overview', '#knowledge', '#aar', '#my-knowledge', '#community', '#calendar', '#ctc', '#ndp', '#skills', '#learning',
   '#help', '#leaderboard', '#notifications', '#members', '#profile', '#guide', '#report', '#trash'];
@@ -21,7 +22,7 @@ async function deployable(t, demo) {
   const problems = [];
   page.on('console', (message) => { if (broken.test(message.text())) problems.push(message.text()); });
   t.after(() => assert.deepEqual(problems, []));
-  await page.route(/\/assets\/team-hub\.(js|css)/, (route) => {
+  await page.route(/\/assets\/team-hub(-react)?\.(js|css)/, (route) => {
     const [contentType, body] = bundle[new URL(route.request().url()).pathname.split('/').at(-1)];
     return route.fulfill({ contentType, body });
   });
@@ -51,7 +52,11 @@ for (const [name, demo] of [['with records', {}], ['for an empty team', { empty:
       // The server here is the demo one, so only the screens themselves can be leaving these out.
       assert.equal(await page.locator('#demo-role').count(), 0, role);
       assert.equal(await page.getByText('ข้อมูลทดลอง · ใช้สำหรับลองระบบ').count(), 0, role);
-      for (const hash of pages) await visit(hash);
+      for (const hash of pages) {
+        await visit(hash);
+        // Which screen the deployable build draws the calendar with.
+        if (hash === '#calendar') assert.equal(await page.locator('[data-stack="react"] .cal-panel').count(), process.env.BAAI_TEST_LEGACY ? 0 : 1);
+      }
       if (role === 'member') continue;
       for (const view of [...adminViews, ...(role === 'admin' ? adminOnly : [])]) await visit('#admin?view=' + view);
       await visit('#admin');
@@ -74,6 +79,14 @@ for (const [name, demo] of [['with records', {}], ['for an empty team', { empty:
     await page.locator('#coach').waitFor();
   });
 }
+
+test('the deployable build opens a calendar link directly', async (t) => {
+  const { page } = await deployable(t, {});
+  await page.evaluate(() => { location.hash = '#calendar?scope=team&mode=agenda'; });
+  await page.reload();
+  await heading(page, 'ปฏิทินงาน').waitFor();
+  await page.locator(process.env.BAAI_TEST_LEGACY ? '.cal-panel' : '[data-stack="react"] .cal-panel').waitFor();
+});
 
 test('the deployable sign-in and refusal screens offer Microsoft only', async (t) => {
   const { page } = await deployable(t, {});

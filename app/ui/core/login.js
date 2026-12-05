@@ -43,6 +43,7 @@ function renderLogin({ demo = false, signIn, auth, support } = {}) {
   const next = returnToWorkspace();
   const account = signInAccountName(auth, demo);
   document.title = 'ลงชื่อเข้าใช้ · BAAI Team Hub';
+  leaveReactPage();
   app.innerHTML = `<main id="main" tabindex="-1" class="sign-in-layout">
     <div class="sign-in-art" aria-hidden="true"></div>
     <div class="sign-in-brand">${brandIcon}<span><strong>BAAI Team Hub</strong><small>ZyGen</small></span></div>
@@ -63,6 +64,7 @@ function renderLogin({ demo = false, signIn, auth, support } = {}) {
 function renderAccessError(error, focus) {
   document.title = 'การเข้าถึง · BAAI Team Hub';
   const illustration = error.status === 403 ? 'locked' : error.status ? 'alert' : 'offline';
+  leaveReactPage();
   app.innerHTML = `<main id="main" class="startup" tabindex="-1"><div class="login-brand">${brandIcon}<span>ZyGen</span></div>
     <h1 tabindex="-1">BAAI Team Hub</h1><p class="sub">ชุมชนและพื้นที่ทำงานภายในทีม BAAI</p>
     <div class="access-status">

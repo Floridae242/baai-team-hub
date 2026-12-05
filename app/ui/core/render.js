@@ -55,13 +55,14 @@ function render(focus = false) {
   // Leaving the editor drops an unsaved layout; the hash handler has already asked.
   if (page !== 'learning' || !params.get('edit')) portfolioDraft = null;
   const view = isSettings ? settings() : isKnowledge ? knowledgeView(page, params) :
-    { overview, community, calendar, ctc, ndp, skills, learning, help, leaderboard, notifications: notificationsPage, members: membersPage,
+    { overview, community, calendar: calendarView, ctc, ndp, skills, learning, help, leaderboard, notifications: notificationsPage, members: membersPage,
       profile: profilePage, guide: guidePage, report: reportPage, admin: adminPage, trash: trashPage }[page](params);
   const navLink = ([id, symbol, title]) =>
     `<a href="${esc(pageHref(id))}"${id === page && !isSettings ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`;
   const inMore = !isSettings && pages.slice(primaryPages).some(([id]) => id === page);
   // Read while the page being replaced is still on screen.
   const kept = keepWhileUpdating(page, params);
+  leaveReactPage();
   app.innerHTML = `<div class="shell"><aside class="sidebar">
     <a href="#overview" class="brand">${brandIcon}<span><strong>BAAI Team Hub</strong><small>ZyGen</small></span></a>
     <nav class="nav" aria-label="เมนูหลัก">${pages.slice(0, primaryPages).map(navLink).join('')}
@@ -88,6 +89,7 @@ function render(focus = false) {
       ${pageFoot(page, isSettings)}</div>
   </main></div>`;
   app.querySelector('.content')?.setAttribute('data-page', page);
+  enterReactPage(page, params, focus, sequence);
   document.title = (isSettings ? 'ตั้งค่าทีม' : allPages.find(([id]) => id === page)[2]) + ' · BAAI Team Hub';
   fillDeveloperControls();
   applySearch();
