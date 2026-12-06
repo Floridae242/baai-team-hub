@@ -1,0 +1,44 @@
+.help-banner { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--border); border-left: 4px solid var(--baai-pending); border-radius: 8px; background: #fff; font-weight: 700; }
+.finder-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 14px; align-items: end; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.finder-form > button { margin-bottom: 14px; justify-self: start; }
+.person-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.person-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow-wrap: anywhere; min-width: 0; }
+.person-card h3, .person-card header p { margin: 0; }
+.match-reason { padding: 6px 10px; border-left: 4px solid var(--baai-brand); background: var(--tint); }
+.person-card .badges { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+.person-works, .help-history, .score-rules, .rank-list { list-style: none; margin: 8px 0; padding: 0; }
+.person-works li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.person-works li > .sub { display: block; }
+.person-works p { margin: 0; }
+.help-item { overflow-wrap: anywhere; }
+.help-history li { padding: 4px 0 4px 10px; border-left: 3px solid var(--border); }
+.share-preview { padding: 10px 12px; border: 1px dashed var(--baai-brand); border-radius: 8px; background: var(--tint); margin-bottom: 12px; }
+.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 10px; }
+.my-score { padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; border: 2px solid var(--baai-brand); background: #fff; }
+.my-score p { margin: 0; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0 0 14px; padding: 0; align-items: start; }
+.podium-card { padding: 12px; border: 3px solid var(--border); border-radius: 12px; background: #fffdf8; box-shadow: 4px 4px 0 rgb(41 34 66 / 18%); overflow-wrap: anywhere; animation: podium-in .35s ease-out; }
+.podium-card.rank-1 { border-color: #d9a520; }
+.podium-card.rank-2 { border-color: #8f98a8; }
+.podium-card.rank-3 { border-color: #b4713d; }
+.podium-card h3, .podium-card p { margin: 2px 0; }
+.medal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.medal .baai-mascot { width: 44px; height: 44px; object-fit: contain; }
+.score { font-size: 1.3rem; font-weight: 800; }
+@keyframes podium-in { from { transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .podium-card { animation: none; } }
+.score-rules li, .rank-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.rank-list { padding: 0 16px; }
+@media (max-width: 760px) {
+  .podium { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .podium-card { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; padding: 6px 10px; }
+  .podium-card .medal { flex-basis: 100%; }
+  .medal .baai-mascot { width: 28px; height: 28px; }
+  .podium-card h3 { flex: 1; }
+  .podium-card .score { font-size: 1.05rem; }
+  .podium-card > .sub { display: none; }
+  .podium-card > a:last-child { flex-basis: 100%; }
+}
+.source-requests ul { list-style: none; margin: 0; padding: 0; }
+.source-requests li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.cal-help { border-left-color: var(--baai-warning); }

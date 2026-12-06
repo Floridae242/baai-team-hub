@@ -1,0 +1,32 @@
+{
+  "name": "baai-team-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run typecheck && node scripts/build.mjs && node scripts/check-uat-artifact.mjs dist-uat/server/index.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:uat": "npm run build",
+    "verify:production": "node scripts/verify-production.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/adapter.test.mjs tests/guide.test.mjs tests/production.test.mjs tests/font.test.mjs tests/background.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "jose": "^6.2.19",
+    "pg": "^8.23.1"
+  }
+}

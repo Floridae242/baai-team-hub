@@ -1,0 +1,26 @@
+/* Admin Center */
+.adm-search { margin-bottom: var(--baai-space-4); }
+.adm-search label { display: block; margin-bottom: var(--baai-space-1); font-weight: 700; }
+.adm-search-row { display: flex; gap: var(--baai-space-2); }
+.adm-search-row input { flex: 1; min-width: 0; }
+.adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--baai-space-3); }
+.adm-card { display: grid; gap: var(--baai-space-1); padding: var(--baai-space-3); border: 2px solid var(--brand); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; }
+.adm-card:hover, .adm-card:focus-visible { background: var(--tint); }
+.adm-count { font-size: 2rem; line-height: 1.1; color: var(--brand); }
+.adm-go { font-size: .86rem; text-decoration: underline; }
+.adm-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--baai-space-2); }
+.adm-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--baai-space-2) var(--baai-space-3); margin-bottom: var(--baai-space-3); }
+.adm-filters .formgroup { flex: 1 1 160px; min-width: 0; margin: 0; }
+.adm-filters .formgroup :where(input, select) { width: 100%; }
+.adm-bulk { padding: var(--baai-space-2) 18px; border-bottom: 1px solid var(--border); }
+.adm-row h3 .check { margin: 0; }
+.adm-row p, .adm-value, .adm-impact li { overflow-wrap: anywhere; }
+.adm-result { margin-bottom: var(--baai-space-3); }
+#admin-content .panel + .panel { margin-top: var(--baai-space-4); }
+#admin-content .panel + .row-actions { margin-top: var(--baai-space-3); }
+#admin-content form.section-body .btn + .btn { margin-left: 0; }
+#admin-content form.section-body > :where(label.check) + .btn { margin-top: var(--baai-space-2); }
+@media (max-width: 760px) { .adm-bulk { padding-inline: 13px; } .adm-modules { grid-template-columns: 1fr; } }
+/* Long titles in search and result lists wrap instead of widening the page. */
+#admin-content li > a.textbtn { display: inline; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+#admin-content li { overflow-wrap: anywhere; }

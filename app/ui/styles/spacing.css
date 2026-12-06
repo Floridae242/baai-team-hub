@@ -1,0 +1,50 @@
+/* Space between neighbouring boxes and controls. Low specificity, so a page can still set its own. */
+
+/* A panel next to one that sits inside a wrapper, or next to tabs, keeps the usual gap. */
+:where(.panel) + :where(div:not([class])) > :where(.panel:first-child),
+:where(div:not([class])) + :where(.panel),
+#notice-content > .panel + .panel { margin-top: var(--baai-space-4); }
+:where(.community-feed > .filter-links) + :where(.panel) { margin-top: var(--baai-space-2); }
+.panel + .work-permission { margin-top: var(--baai-space-3); }
+
+/* A list placed straight in a panel lines up with the panel heading. */
+.panel > .notice-list { margin: 0; padding-inline: 18px; }
+
+/* A button that follows text, a field or another control does not sit against it. */
+:where(.section-body, .pf-card-body, .evidence-panel, .knowledge-detail-section) > :where(p, small, label.check, .search-control) + :where(.btn),
+:where(.section-body) > :where(.btn) + :where(div),
+:where(.finder-form) > :where(button) { margin-top: var(--baai-space-2); }
+:where(.row-actions) + :where(.row-actions), .page-tabs { margin-top: var(--baai-space-2); }
+.check-lines li + li { margin-top: var(--baai-space-1); }
+
+a.textbtn + .knowledge-detail { margin-top: var(--baai-space-2); }
+.knowledge-filters + .knowledge-admin { margin-top: var(--baai-space-3); }
+.topic-card + :where(details, .optional) { margin-top: var(--baai-space-3); }
+.form-scroll > :where(.formrow, .field-hint) + .evidence { margin-top: var(--baai-space-3); }
+.evidence > .field-hint + .evidence-drop { margin-top: var(--baai-space-2); }
+.cal-row + p { margin-top: var(--baai-space-1); }
+.panelhead { row-gap: var(--baai-space-2); }
+
+/* Portfolio cards are narrow, so their two facts stack instead of squeezing side by side. */
+.pf-card-body .metadata { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+
+/* Rank, name, activity and score line up from row to row. */
+.rank-list li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: var(--baai-space-1) var(--baai-space-3); }
+.rank-name { overflow-wrap: anywhere; }
+.rank-list li > b:last-child { text-align: right; }
+
+/* The two dates need the room of two fields. */
+@media (min-width: 1126px) { .finder-form > .formrow { grid-column: span 2; } }
+
+@media (max-width: 760px) {
+  .panel > .notice-list { padding-inline: 13px; }
+  .rank-list { padding-inline: 0; }
+  .rank-list li { grid-template-columns: 4em minmax(0, 1fr) auto; column-gap: var(--baai-space-2); }
+  .rank-list li > .sub { grid-column: 2 / -1; grid-row: 2; }
+  .rank-list li > b:last-child { grid-column: 3; grid-row: 1; }
+}
+
+/* The phone reading page keeps the source link above the menu, so its contact cards stay compact. */
+@media (max-width: 760px) {
+  .knowledge-quick-info .knowledge-detail-section > :where(p, small) + .btn { margin-top: var(--baai-space-1); }
+}

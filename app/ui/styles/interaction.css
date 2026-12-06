@@ -1,0 +1,23 @@
+/* Shared feedback: pressing, waiting, updating and what was just saved. */
+.btn, .textbtn, .filter-link, .nav a, .nav-more, a.compact-item, .notice-list a, summary { touch-action: manipulation; }
+.btn:enabled:hover, a.btn:hover { filter: brightness(.96); }
+.textbtn:enabled:hover, .notice-list a:hover { text-decoration: underline; }
+.btn:enabled:active, a.btn:active, .textbtn:enabled:active, .nav a:active, .nav-more:active, summary:active { transform: translateY(1px); filter: brightness(.9); }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn:disabled { cursor: default; }
+
+.loading-block { display: grid; gap: 10px; padding: 4px 0; min-height: 120px; align-content: start; }
+.loading-block i { display: block; height: 14px; border-radius: 6px; background: #eae2f5; }
+.loading-block i:nth-of-type(2) { width: 82%; }
+.loading-block i:nth-of-type(3) { width: 58%; }
+
+.is-updating > :not(.updating-note) { opacity: .55; pointer-events: none; }
+.updating-note { margin: 0 0 8px; font-weight: 600; }
+.new-notices { margin: 0 0 8px; }
+
+.just-saved { outline: 3px solid var(--baai-focus); outline-offset: 2px; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .just-saved { animation: just-saved 2.4s ease-out 1; }
+  .loading-block i { animation: knowledge-skeleton-pulse 1.1s ease-in-out 3; }
+  @keyframes just-saved { from { background-color: #fff1c9; } to { background-color: transparent; } }
+}

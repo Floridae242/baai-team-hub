@@ -1,0 +1,12 @@
+.log-tabs { margin-block-end: 12px; }
+.log-list li span.evidence, .log-list li span.field-hint { display: block; margin: 0; }
+.log-list li span.field-hint { margin-block-start: 8px; }
+.log-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block: 12px; min-height: 44px; }
+.log-list { display: grid; gap: 8px; margin: 0; padding-inline-start: 20px; }
+.log-detail { border-top: 1px solid #c9d1e0; margin-block-start: 12px; padding-block-start: 12px; display: grid; gap: 8px; }
+.log-row, .log-detail, .log-list li { overflow-wrap: anywhere; }
+.log-facts { display: grid; gap: 4px; margin: 0; }
+.log-facts div { display: flex; flex-wrap: wrap; gap: 8px; }
+.log-facts dt { font-weight: 700; }
+.log-facts dd { margin: 0; }
+#log-overview { display: grid; gap: 12px; margin-block: 12px; }
