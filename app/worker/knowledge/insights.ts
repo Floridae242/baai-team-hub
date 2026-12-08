@@ -20,9 +20,9 @@ function topicTotals(rows: Row[]): Row[] {
   }).sort((a, b) => b.total - a.total || a.tag.localeCompare(b.tag, 'th'));
 }
 
-async function knowledgeMonthly(db: Transaction, user: Actor, params: URLSearchParams): Promise<Row> {
+async function knowledgeMonthly(db: Transaction, user: Actor, params: URLSearchParams, now: string): Promise<Row> {
   if (!['lead', 'admin'].includes(user.role)) forbidden();
-  const last = contributionMonth(params.get('to'));
+  const last = contributionMonth(params.get('to'), now);
   const [year, month] = last.split('-').map(Number);
   const months = Array.from({ length: 6 }, (_, index) => new Date(Date.UTC(year!, month! - 6 + index, 1)).toISOString().slice(0, 7));
   const rows = await all(db, `

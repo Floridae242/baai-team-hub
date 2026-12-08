@@ -82,6 +82,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
           await all(env.DB, 'SELECT seq FROM system_events LIMIT 1');
           await all(env.DB, 'SELECT id FROM admin_notes LIMIT 1');
           await all(env.DB, 'SELECT id FROM admin_note_revisions LIMIT 1');
+          // Ready only when the database holds every migration this build was made with: a query may need a new column.
+          const applied = await all(env.DB, 'SELECT version FROM schema_migrations');
+          if (!MIGRATIONS.every((file: string) => applied.some((row: Row) => row.version === file))) {
+            await logEvent(env, 'DB_CHECK_FAILED', { requestId: env.requestId, details: { error: 'migration_missing' } });
+            return respond({ ok: false }, 503);
+          }
           return respond({ ok: true });
         } catch (error) {
           await logEvent(env, 'DB_CHECK_FAILED', { requestId: env.requestId, details: { error: (error as { code?: string }).code || (error as Error).name } });

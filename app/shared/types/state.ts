@@ -78,6 +78,8 @@ export interface TeamState {
   demands: SkillDemand[];
   requests: HelpRequest[];
   tasks: TopicTask[];
+  /** Present when `tasks` leaves some out; the calendar then reads the month it shows. */
+  tasks_partial?: boolean;
   /** Pages an operator has switched back to the old screens; absent unless the setting is used. */
   legacy_pages?: string[];
 }

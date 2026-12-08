@@ -16,6 +16,13 @@ function sapHubOrigin(env) {
   return url.origin;
 }
 
+// A UAT keeps its data apart, so it names the hub it is allowed to read, even when that is the production one.
+function requireNamedHub(env) {
+  if (/uat/i.test(env.BAAI_ENVIRONMENT || '') && !env.ZG_HUB_ORIGIN?.trim()) {
+    throw new Error('BAAI_ENVIRONMENT เป็น UAT: ต้องตั้ง ZG_HUB_ORIGIN เป็นปลายทาง SAP ที่อนุมัติ');
+  }
+}
+
 function approvedOrigin(value) {
   let origin;
   try {
@@ -52,6 +59,7 @@ async function json(response, label) {
 
 export async function verifyProduction(env, fetchImpl = fetch) {
   const origin = approvedOrigin(env.BAAI_PUBLIC_ORIGIN);
+  requireNamedHub(env);
   const tenant = env.ENTRA_TENANT_ID;
   const client = env.ENTRA_CLIENT_ID;
   const employeeId = env.ZG_HUB_VERIFY_EMPLOYEE_ID;

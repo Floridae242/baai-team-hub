@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { verifyProduction } from '../scripts/verify-production.mjs';
 
@@ -68,4 +69,11 @@ test('checks SAP at ZG_HUB_ORIGIN when UAT has its own hub, and refuses anything
   for (const bad of ['http://sap-uat.example.test', 'https://sap-uat.example.test/api', 'not a url']) {
     await assert.rejects(verifyProduction({ ...input, ZG_HUB_ORIGIN: bad }, transport({ sap: true })), /ZG_HUB_ORIGIN/);
   }
+});
+
+test('a UAT has to name its SAP hub, and the app and this check share one default', async () => {
+  await assert.rejects(verifyProduction({ ...env, BAAI_ENVIRONMENT: 'UAT' }, transport()), /ZG_HUB_ORIGIN/);
+  await verifyProduction({ ...env, BAAI_ENVIRONMENT: 'UAT', ZG_HUB_ORIGIN: 'https://sap-uat.example.test' }, transport());
+  const host = (path) => /https:\/\/zgsapsynchub[^'"]+/.exec(readFileSync(new URL(path, import.meta.url), 'utf8'))[0];
+  assert.equal(host('../worker/core/hub.ts'), host('../scripts/verify-production.mjs'));
 });

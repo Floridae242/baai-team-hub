@@ -123,14 +123,14 @@ function personEvidence(facts: Facts, person: Row, terms: Term[]): Row {
 
 const readiness: Record<string, number> = { available: 0, limited: 1, busy: 3 };
 
-async function findPeople(db: Transaction, user: Actor, params: URLSearchParams): Promise<Row> {
+async function findPeople(db: Transaction, user: Actor, params: URLSearchParams, now: string): Promise<Row> {
   await requireActor(db, user);
   const sourceParam = textField(params.get('from'), 'รายการต้นทาง', 120, false);
   const [sourceKind, sourceId] = sourceParam ? sourceParam.split(':') : [];
   const source = sourceKind ? await helpSource(db, user, sourceKind, sourceId) : null;
   const q = textField(params.get('q'), 'ปัญหาหรือคำค้น', 300, false) ?? '';
   // A skill demand brings its own period; dates already past are not offered.
-  const today = bangkokDay();
+  const today = bangkokDay(now);
   const upcoming = source?.ends_on >= today;
   const start = params.get('start') ? calendarDate(params.get('start'), 'วันที่เริ่ม') : upcoming ? source!.starts_on : null;
   const end = params.get('end') ? calendarDate(params.get('end'), 'วันที่สิ้นสุด') : upcoming ? source!.ends_on : null;

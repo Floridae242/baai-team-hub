@@ -65,6 +65,8 @@ interface SignInProvider { config: { origin: string }; begin(next: string | null
 declare const BUILD_ID: string;
 declare const MIGRATIONS: string[];
 declare function listTasks(db: Transaction, user: Actor): Promise<any[]>;
+declare function tasksArePartial(db: Transaction, user: Actor): Promise<boolean>;
+declare function listMonthTasks(db: Transaction, user: Actor, params: URLSearchParams, now: string): Promise<unknown>;
 declare const MEDIA: Record<string, string>;
 declare const HTML: string;
 declare const JS: string;

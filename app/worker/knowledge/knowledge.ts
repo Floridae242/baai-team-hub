@@ -65,7 +65,7 @@ async function listKnowledge(db: Transaction, user: Actor, params: URLSearchPara
   const mine = params.get('mine') === '1';
   const archived = params.get('status') === 'archived';
   const saved = params.get('saved') === '1';
-  const month = params.get('month') ? contributionMonth(params.get('month')) : null;
+  const month = params.get('month') ? contributionMonth(params.get('month'), '') : null; // a month was given, so no clock is read
   if (type) choice(type, knowledgeTypes, 'ประเภทเนื้อหา');
   if (source) choice(source, knowledgeSources, 'ที่มา');
   if (archived && !isManager(user)) forbidden();
@@ -162,15 +162,15 @@ async function knowledgeMetrics(db: Transaction, user: Actor) {
   return { total: by_type.reduce((sum, row) => sum + row.total, 0), by_type };
 }
 
-function contributionMonth(value: string | null): string {
-  const month = value || bangkokDay().slice(0, 7);
+function contributionMonth(value: string | null, now: string): string {
+  const month = value || bangkokDay(now).slice(0, 7);
   if (!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month)) fail(400, 'เดือนไม่ถูกต้อง');
   return month;
 }
 
-async function knowledgeContributions(db: Transaction, user: Actor, params: URLSearchParams) {
+async function knowledgeContributions(db: Transaction, user: Actor, params: URLSearchParams, now: string) {
   if (!['lead', 'admin'].includes(user.role)) forbidden();
-  const month = contributionMonth(params.get('month'));
+  const month = contributionMonth(params.get('month'), now);
   const rows = await all(db, `
     SELECT m.user_id,u.display_name,p.type,COUNT(p.id) AS total
     FROM memberships m JOIN users u ON u.id=m.user_id

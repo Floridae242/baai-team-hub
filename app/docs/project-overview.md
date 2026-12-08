@@ -51,7 +51,7 @@ PostgreSQL 18  (db/migrations)        โหมดทดลองและชุ
 - **Frontend** แบ่งเป็นสองชั้น: *โครงหน้า* (`ui/`, JavaScript เดิม) กับ *หน้า* (`web/`, React + TypeScript) ทุกเส้นทางตอนนี้วาดด้วย React ยกเว้น Admin Center หน้าย่อย team และ logs ดูหัวข้อ 7
 - **Backend** เป็น TypeScript ทั้งหมด (`worker/`) ใช้ชื่อ “worker” เพราะโครงเดิมออกแบบให้รันแบบ Worker; ตอนนี้ `server.mjs` ห่อให้รันเป็น HTTP server บน Node.js (Azure App Service หรือ Container Apps)
 - **API** เป็น REST เดิม ไม่มี endpoint ใหม่จากการย้าย types ของ request, response และ error อยู่ใน `shared/types/` (`api.ts` เก็บรูป error, body ของ route เขียน) และมี `tests/api-contract.test.mjs` ตรวจสัญญา
-- **ฐานข้อมูล** PostgreSQL ตารางหลัก: `teams`, `users`, `memberships`, `sites`, `site_assignments`, `reporting_periods`, `site_updates`, `ndp_proposals`, `skill_demands`, `skill_assessments`, `knowledge_posts` (+ tags, likes, bookmarks, comments), `community_topics/replies`, `help_requests`, `notifications`, `portfolios/portfolio_cards`, `learning_records`, `files/attachments`, `user_preferences`, `team_settings`, `audit_events`, `system_events` และตารางถังขยะ/บันทึกผู้ดูแล มี migration 7 ชุด (`db/migrations/001…007`)
+- **ฐานข้อมูล** PostgreSQL ตารางหลัก: `teams`, `users`, `memberships`, `sites`, `site_assignments`, `reporting_periods`, `site_updates`, `ndp_proposals`, `skill_demands`, `skill_assessments`, `knowledge_posts` (+ tags, likes, bookmarks, comments), `community_topics/replies`, `help_requests`, `notifications`, `portfolios/portfolio_cards`, `learning_records`, `files/attachments`, `user_preferences`, `team_settings`, `audit_events`, `system_events` และตารางถังขยะ/บันทึกผู้ดูแล มี migration 8 ชุด (`db/migrations/001…008`)
 - **การเก็บเวลา** เก็บเป็น UTC แสดงเวลา Asia/Bangkok วันของรอบรายงานเป็นวันตามปฏิทิน
 - **ความขัดแย้งตอนแก้พร้อมกัน** การแก้รายงาน ข้อเสนอ และหัวข้อใช้เวลาแก้ไขล่าสุดตรวจก่อนบันทึก ถ้าไม่ตรงเซิร์ฟเวอร์ตอบ 409 (`conflict` ใน `worker/core/input.ts`)
 
@@ -161,7 +161,7 @@ PostgreSQL 18  (db/migrations)        โหมดทดลองและชุ
 ## 11. ข้อจำกัดและเรื่องที่ยังเปิด
 
 - ยังไม่ได้ทดสอบบน Azure UAT; ยังไม่ได้เชื่อมต่อ SQL Server
-- ปฏิทินและ “งานของฉัน” อ่านงานได้สูงสุด 500 รายการ โดยเลือกงานที่ยังเปิดก่อน แล้วงานที่เสร็จล่าสุด (`worker/calendar/calendar.ts`)
+- ข้อมูลทีม (`/api/state`) พกงานเปิดได้ถึง 5,000 งานเปิดของผู้อ่านเอง และงานที่เสร็จล่าสุด 300 รายการ เมื่อเกินนั้นปฏิทินอ่านงานของเดือนที่เปิดอยู่จาก `GET /api/calendar/tasks?month=` (เพดาน 5,000 ต่อเดือน ถ้าเกินมีข้อความแจ้ง)
 - ตารางสิทธิ์รายฟิลด์บางส่วนรอ Team Lead ตัดสิน (ดู PROJECT_STATUS)
 - ประสิทธิภาพ: เมื่อภาพรวมเป็น React การเปิดแอปครั้งแรกโหลด React bundle ~105.7 KB (Brotli) ทุกครั้งที่มีรุ่นใหม่; เวลาเปิดหน้าแรกจริงยังไม่ได้วัด A/B
 - การเผยแพร่ขึ้น GitHub: repository `Floridae242/baai-team-hub` เป็น public และมีเฉพาะรุ่นล็อกอิน (Entra) ห้าม push จาก checkout นี้ ให้สร้างรุ่นเผยแพร่ใหม่ใน `work/login-only/` ด้วยความเห็นชอบอย่างชัดเจนเท่านั้น

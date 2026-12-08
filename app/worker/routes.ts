@@ -7,21 +7,22 @@ async function readRoute(url: URL, db: Transaction, user: Actor, now: string, de
   if (url.pathname === '/api/state') {
     const [state, community] = await Promise.all([readState(db, user, now), listCommunity(db, user, new URLSearchParams(), 3)]);
     // Independent reads run together: against a database across the network each one is a round trip.
-    const [preferences, requests, tasks, unread, availability] = await Promise.all([
-      readPreferences(db, user), listRequests(db, user), listTasks(db, user), unreadCount(db, user),
+    const [preferences, requests, tasks, tasksPartial, unread, availability] = await Promise.all([
+      readPreferences(db, user), listRequests(db, user), listTasks(db, user), tasksArePartial(db, user), unreadCount(db, user),
       first(db, 'SELECT status,until_on,topics,note FROM help_availability WHERE team_id=? AND user_id=?', user.team_id, user.id),
     ]);
-    return { ...state, preferences, requests, tasks, unread, availability, demo, auth, employee, ...legacyPages(env), support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }: Row) =>
+    return { ...state, preferences, requests, tasks, ...(tasksPartial ? { tasks_partial: true } : {}), unread, availability, demo, auth, employee, ...legacyPages(env), support: supportContact(env), uploads: uploadsOn(env), cm_enabled: Boolean(employee) && env.ZG_HUB_CM_ENABLED === 'true', recent_topics: community.topics.map(({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id }: Row) =>
       ({ id, title, category, author_name, reply_count, last_activity_at, solution_reply_id })) };
   }
+  if (url.pathname === '/api/calendar/tasks') return listMonthTasks(db, user, url.searchParams, now);
   if (url.pathname === '/api/me/cm-stats') return myCoachStats(env, employee);
   if (url.pathname === '/api/knowledge') return listKnowledge(db, user, url.searchParams);
   if (url.pathname === '/api/trash') return listTrash(db, user, now, url.searchParams);
   if (url.pathname === '/api/trash/item') return trashState(db, user, now, url.searchParams);
   if (url.pathname === '/api/knowledge/metrics') return knowledgeMetrics(db, user);
-  if (url.pathname === '/api/knowledge/contributions') return knowledgeContributions(db, user, url.searchParams);
+  if (url.pathname === '/api/knowledge/contributions') return knowledgeContributions(db, user, url.searchParams, now);
   if (url.pathname === '/api/knowledge/topics') return knowledgeTopics(db, user);
-  if (url.pathname === '/api/knowledge/monthly') return knowledgeMonthly(db, user, url.searchParams);
+  if (url.pathname === '/api/knowledge/monthly') return knowledgeMonthly(db, user, url.searchParams, now);
   const post = url.pathname.match(/^\/api\/knowledge\/([^/]+)$/);
   if (post) return readKnowledgePost(db, user, post[1]!);
   if (url.pathname === '/api/community') return listCommunity(db, user, url.searchParams);
@@ -35,7 +36,7 @@ async function readRoute(url: URL, db: Transaction, user: Actor, now: string, de
   if (url.pathname === '/api/notifications') return listNotifications(db, user);
   const space = url.pathname.match(/^\/api\/topics\/([^/]+)\/([^/]+)$/);
   if (space) return readTopic(db, user, space[1]!, space[2]!);
-  if (url.pathname === '/api/finder') return findPeople(db, user, url.searchParams);
+  if (url.pathname === '/api/finder') return findPeople(db, user, url.searchParams, now);
   if (url.pathname === '/api/leaderboard') return readLeaderboard(db, user, now, url.searchParams);
   const evidence = url.pathname.match(/^\/api\/attachments\/([^/]+)\/([^/]+)$/);
   if (evidence) return readEvidence(db, user, evidence[1]!, evidence[2]!);

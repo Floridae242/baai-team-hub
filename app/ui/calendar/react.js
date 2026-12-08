@@ -57,3 +57,26 @@ function enterReactPage(page, params, focus, sequence) {
 
 // Opening the calendar directly asks for the bundle while the team data is still on its way.
 if (location.hash.startsWith('#calendar') && reactCalendar()) loadReactPages().catch(() => {});
+
+// A large team's state does not carry every task, so the month on screen is read on its own and added to it.
+// Both calendars (React and the old one) draw from `state.tasks`.
+async function loadMonthTasks(params, sequence) {
+  if (!state.tasks_partial) return;
+  const month = calendarSettings(params).month;
+  const owner = state;
+  owner.taskMonths ??= new Set();
+  if (owner.taskMonths.has(month)) return;
+  try {
+    const result = await request('/api/calendar/tasks?month=' + month, undefined, routeSignal());
+    if (state !== owner) return;
+    owner.taskMonths.add(month);
+    const known = new Set(owner.tasks.map((task) => task.id));
+    const added = result.tasks.filter((task) => !known.has(task.id));
+    if (result.partial) showNotice('เดือนนี้มีงานมากเกินกว่าจะแสดงครบ ใช้ตัวกรองที่หัวข้องานเพื่อดูส่วนที่เหลือ', false, '', false);
+    if (!added.length) return;
+    owner.tasks = [...owner.tasks, ...added];
+    if (sequence === routeRender) render(document.activeElement?.tagName === 'H1');
+  } catch (error) {
+    if (sequence === routeRender) showNotice(error.message, false, '', false);
+  }
+}

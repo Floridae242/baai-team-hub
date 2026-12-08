@@ -102,6 +102,7 @@ function render(focus = false) {
   void loadEvidencePanels(sequence);
   void loadTopic(sequence);
   if (page === 'notifications') void loadNotices(sequence);
+  if (page === 'calendar') void loadMonthTasks(params, sequence);
   if (page === 'members') void loadMembers(sequence);
   if (page === 'profile') void loadProfile(params, sequence);
   if (document.getElementById('finder')) {

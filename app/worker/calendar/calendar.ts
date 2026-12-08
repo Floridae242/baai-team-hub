@@ -3,27 +3,53 @@
 import type { ShiftResponse, ShiftScope } from '../../shared/types/period-shift';
 import type { TopicTask } from '../../shared/types/state';
 
-// Open work is what the calendar is for, so it is not cut to fit the finished work. The limits only stop a runaway team
-// from sending an unbounded state: open tasks up to OPEN_TASK_LIMIT, then the newest finished ones up to DONE_TASK_LIMIT.
+// The team state carries a bounded list: open tasks up to OPEN_TASK_LIMIT, the reader's own open tasks (the overview's
+// "next work" is built from them) and the newest finished ones. When that leaves something out, `tasks_partial` tells
+// the calendar to read each month it shows from `listMonthTasks`, which filters by date before any limit.
 const OPEN_TASK_LIMIT = 5000;
 const DONE_TASK_LIMIT = 300;
+const MONTH_TASK_LIMIT = 5000;
 
-/** Tasks with a date or an owner, for the calendar and "my work", oldest date first. */
-function listTasks(db: Transaction, user: Actor): Promise<TopicTask[]> {
-  return all<TopicTask>(db, `
-  WITH task AS (
+const taskRows = (where: string) => `
     SELECT e.id,e.topic_kind,e.topic_id,e.title,e.type,e.owner_id,e.due_on,e.status,o.display_name AS owner_name,
       COALESCE(s.site_code || ' · ' || s.name,p.title,d.title) AS topic_title
     FROM topic_entries e LEFT JOIN users o ON o.id=e.owner_id
     LEFT JOIN sites s ON e.topic_kind='site' AND s.team_id=e.team_id AND s.id=e.topic_id
     LEFT JOIN ndp_proposals p ON e.topic_kind='ndp' AND p.team_id=e.team_id AND p.id=e.topic_id
     LEFT JOIN skill_demands d ON e.topic_kind='skill' AND d.team_id=e.team_id AND d.id=e.topic_id
-    WHERE e.team_id=? AND e.status<>'archived' AND (e.due_on IS NOT NULL OR e.owner_id IS NOT NULL))
+    WHERE e.team_id=? AND e.status<>'archived' AND ${where}`;
+
+/** Tasks with a date or an owner, for the calendar and "my work", oldest date first. */
+function listTasks(db: Transaction, user: Actor): Promise<TopicTask[]> {
+  return all<TopicTask>(db, `
+  WITH task AS (${taskRows('(e.due_on IS NOT NULL OR e.owner_id IS NOT NULL)')})
   SELECT * FROM (
     (SELECT * FROM task WHERE status<>'done' ORDER BY due_on NULLS LAST,id LIMIT ${OPEN_TASK_LIMIT})
-    UNION ALL
+    UNION
+    (SELECT * FROM task WHERE status<>'done' AND owner_id=? ORDER BY due_on NULLS LAST,id LIMIT ${OPEN_TASK_LIMIT})
+    UNION
     (SELECT * FROM task WHERE status='done' ORDER BY due_on DESC NULLS LAST,id LIMIT ${DONE_TASK_LIMIT})) chosen
-  ORDER BY due_on NULLS LAST,id`, user.team_id);
+  ORDER BY due_on NULLS LAST,id`, user.team_id, user.id);
+}
+
+/** Whether `listTasks` had to leave anything out. */
+async function tasksArePartial(db: Transaction, user: Actor): Promise<boolean> {
+  const count = await first<{ open: number; done: number }>(db, `
+    SELECT COUNT(*) FILTER (WHERE status<>'done') AS open,COUNT(*) FILTER (WHERE status='done') AS done
+    FROM topic_entries WHERE team_id=? AND status<>'archived' AND (due_on IS NOT NULL OR owner_id IS NOT NULL)`, user.team_id);
+  return Number(count!.open) > OPEN_TASK_LIMIT || Number(count!.done) > DONE_TASK_LIMIT;
+}
+
+/** Every task due in one month of the calendar, with the neighbouring days its grid also shows. */
+async function listMonthTasks(db: Transaction, user: Actor, params: URLSearchParams, now: string): Promise<{ tasks: TopicTask[]; partial: boolean }> {
+  await requireActor(db, user);
+  const month = contributionMonth(params.get('month'), now);
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const from = new Date(Date.UTC(year, number - 1, 1 - 7)).toISOString().slice(0, 10);
+  const to = new Date(Date.UTC(year, number, 7)).toISOString().slice(0, 10);
+  const rows = await all<TopicTask>(db, `${taskRows('e.due_on BETWEEN ? AND ?')}
+    ORDER BY e.due_on,e.id LIMIT ${MONTH_TASK_LIMIT + 1}`, user.team_id, from, to);
+  return { tasks: rows.slice(0, MONTH_TASK_LIMIT), partial: rows.length > MONTH_TASK_LIMIT };
 }
 
 const shiftScopes: readonly ShiftScope[] = ['one', 'following', 'all'];
