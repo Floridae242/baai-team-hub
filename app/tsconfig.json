@@ -4,13 +4,26 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "target": "es2022",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": [
+      "es2023",
+      "dom",
+      "dom.iterable"
+    ],
     "module": "preserve",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "isolatedModules": true,
+    "erasableSyntaxOnly": true,
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["web", "shared/types", "worker/**/*.ts", "types"]
+  "include": [
+    "web",
+    "shared",
+    "worker/**/*.ts",
+    "types"
+  ],
+  "exclude": [
+    "worker/core/modes-dev.ts"
+  ]
 }

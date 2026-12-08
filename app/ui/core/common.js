@@ -1,5 +1,7 @@
 // Admin and team lead manage content alike; people and system settings stay with the admin.
 const isManager = () => ['admin', 'lead'].includes(state.user.role);
+// Pages React draws from the team state, filled in by each page's file (read by ui/core/react-sections.js).
+const statePages = {};
 const isAdminRole = () => state.user.role === 'admin';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 

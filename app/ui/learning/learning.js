@@ -87,3 +87,53 @@ function learningForm(record = {}) {
     field('evidence_url', 'ลิงก์หลักฐาน', record.evidence_url, { type: 'url', required: false, max: 1000 }),
     '/api/learning' + (record.id ? '/' + encodeURIComponent(record.id) : ''), 'learning');
 }
+
+// Drawn by React (web/learning); `learning` above is the old screen. Each section below is fetched by the shell and
+// drawn into the places the page leaves (`#portfolio` is in react.js).
+const learningView = (params) => statePageView('learning', 'การเรียนรู้', learning, params);
+statePages.learning = {
+  label: 'การเรียนรู้',
+  mount: (element, params, onError) => reactPages.mountLearning(element, {
+    query: params.toString(), user: { id: state.user.id, role: state.user.role }, months: recentMonths(), thisMonth: bangkokMonth(),
+  }, onError),
+};
+
+// A section is React's only while its page is: the page's own rollback turns its sections back too.
+const learningSection = (name, label, params, sequence, { url, element, legacy, loading, taken, mount }) => reactSection('learning') ?
+  loadReactSection({ name, label, url, element, legacy, loading, taken, mount, sequence, holderId: 'react-' + name }) :
+  loadExtra(url, element, legacy, sequence);
+
+function loadLearningParts(params, sequence) {
+  if (document.getElementById('portfolio')) void loadPortfolio(params, sequence);
+  if (document.getElementById('learning-results')) {
+    void learningSection('learning-records', 'พอร์ตการเรียนรู้', params, sequence, {
+      url: '/api/learning', element: 'learning-results', legacy: learningRecords, loading: 'กำลังโหลดพอร์ตการเรียนรู้…',
+      taken: (data) => { myLearning = data.mine; },
+      mount: (element, data, onError) => reactPages.mountLearningRecords(element, {
+        data, userId: state.user.id, team: document.getElementById('learning-team'),
+      }, onError),
+    });
+  }
+  if (document.getElementById('sharing-results')) {
+    const month = params.get('month') ? '?' + new URLSearchParams({ month: params.get('month') }) : '';
+    void learningSection('sharing', 'ตารางการแชร์', params, sequence, {
+      url: '/api/knowledge/contributions' + month, element: 'sharing-results', legacy: sharingTable, loading: 'กำลังโหลดจำนวนการแชร์…',
+      mount: (element, data, onError) => reactPages.mountSharing(element, { data }, onError),
+    });
+  }
+  if (document.getElementById('timeline-results')) {
+    const member = params.get('member') ? '?' + new URLSearchParams({ member: params.get('member') }) : '';
+    void learningSection('timeline', 'Timeline', params, sequence, {
+      url: '/api/learning/timeline' + member, element: 'timeline-results', legacy: (data) => timeline(data, params), loading: 'กำลังโหลดกิจกรรม…',
+      mount: (element, data, onError) => reactPages.mountTimeline(element, {
+        data, query: params.toString(), role: state.user.role, members: state.members.map((item) => ({ id: item.id, display_name: item.display_name })),
+      }, onError),
+    }).then(() => { if (sequence === routeRender) restoreFocus(); });
+  }
+  if (document.getElementById('monthly-results')) {
+    void learningSection('monthly', 'ภาพรวมรายเดือน', params, sequence, {
+      url: '/api/knowledge/monthly', element: 'monthly-results', legacy: monthlySharing, loading: 'กำลังโหลดจำนวนรายเดือน…',
+      mount: (element, data, onError) => reactPages.mountMonthly(element, { data }, onError),
+    });
+  }
+}

@@ -266,13 +266,14 @@ app.addEventListener('click', (event) => {
 });
 app.addEventListener('input', (event) => {
   const key = event.target.dataset.pf;
-  if (!key || event.target.tagName !== 'TEXTAREA') return;
+  if (!portfolioDraft || !key || event.target.tagName !== 'TEXTAREA') return;
   portfolioDraft[key] = event.target.value;
   portfolioDraft.dirty = true;
   redrawEditor(true);
 });
 app.addEventListener('change', (event) => {
   const { pf, pfShow, pfImage: image, id } = event.target.dataset;
+  if (!portfolioDraft) return;
   if (image) return void portfolioImage(event.target);
   if (pf && event.target.tagName === 'SELECT') portfolioDraft[pf] = event.target.value;
   else if (pfShow === 'order') {
@@ -291,11 +292,11 @@ app.addEventListener('dragover', (event) => {
 });
 app.addEventListener('drop', (event) => {
   const target = event.target.closest('[data-pf-list]');
-  if (!dragged || target?.dataset.pfList !== dragged.dataset.pfList) return;
+  if (!portfolioDraft || !dragged || target?.dataset.pfList !== dragged.dataset.pfList) return;
   event.preventDefault();
   const list = target.dataset.pfList;
   moveEntry(list, dragged.dataset.id, portfolioDraft[list].findIndex((item) => (item.key ?? item) === target.dataset.id));
   dragged = null;
   redrawEditor();
 });
-window.addEventListener('beforeunload', (event) => { if (portfolioDraft?.dirty) event.preventDefault(); });
+window.addEventListener('beforeunload', (event) => { if (portfolioUnsaved()) event.preventDefault(); });

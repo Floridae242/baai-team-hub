@@ -40,7 +40,9 @@ assets.BUILD_ID = createHash('sha256').update(modes + JSON.stringify(assets) + w
 const versioned = (source) => source.replace(/\/assets\/(?:baai\/pixel\/[^'"`()\s?]+\.(?:png|webp|apng)|team-hub(?:-react)?\.(?:css|js))/g,
   (path) => path + '?v=' + assets.BUILD_ID);
 for (const key of ['HTML', 'CSS', 'JS', 'REACT_JS']) if (assets[key]) assets[key] = versioned(assets[key]);
-const embedded = Object.entries(assets).map(([key, value]) =>
+// Worker sources carry no `import` line, so TypeScript reads them all as one scope; the libraries they use come in here.
+const imports = "import { EncryptJWT, base64url, createRemoteJWKSet, jwtDecrypt, jwtVerify } from 'jose';\n";
+const embedded = imports + Object.entries(assets).map(([key, value]) =>
   `const ${key} = ${JSON.stringify(value)};\n`).join('');
 await build({
   stdin: { contents: embedded + worker.map(code).join('\n'), sourcefile: 'team-hub-worker.js', resolveDir: process.cwd() },

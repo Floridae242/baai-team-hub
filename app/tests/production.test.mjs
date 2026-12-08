@@ -16,7 +16,7 @@ loginTarget.search = new URLSearchParams({
   code_challenge: 'c'.repeat(43),
 });
 
-function transport({ demo = false, target = loginTarget.href, sap = false } = {}) {
+function transport({ demo = false, target = loginTarget.href, sap = false, hub = 'https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net' } = {}) {
   return async (url, options) => {
     assert.equal(options.method, 'GET');
     assert.equal(options.redirect, 'manual');
@@ -36,7 +36,7 @@ function transport({ demo = false, target = loginTarget.href, sap = false } = {}
       } });
     }
     assert.ok(sap, 'SAP must not be called unless explicitly enabled for an employee');
-    assert.equal(url, 'https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net/api/v1/employees/ZG-TEST');
+    assert.equal(url, hub + '/api/v1/employees/ZG-TEST');
     assert.equal(options.headers['x-api-key'], 'local-test-secret');
     return Response.json({ data: { employeeId: 'ZG-TEST', isActive: true } });
   };
@@ -59,4 +59,13 @@ test('checks SAP only when a specific employee and a key are configured', async 
   await assert.rejects(verifyProduction(input, transport()), /secret store/);
   assert.deepEqual(await verifyProduction({ ...input, ZG_HUB_API_KEY: 'local-test-secret' }, transport({ sap: true })),
     { entraRedirect: true, sapEmployee: true });
+});
+
+test('checks SAP at ZG_HUB_ORIGIN when UAT has its own hub, and refuses anything but an https origin', async () => {
+  const input = { ...env, ZG_HUB_VERIFY_EMPLOYEE_ID: 'ZG-TEST', ZG_HUB_API_KEY: 'local-test-secret', ZG_HUB_ORIGIN: 'https://sap-uat.example.test' };
+  assert.deepEqual(await verifyProduction(input, transport({ sap: true, hub: 'https://sap-uat.example.test' })),
+    { entraRedirect: true, sapEmployee: true });
+  for (const bad of ['http://sap-uat.example.test', 'https://sap-uat.example.test/api', 'not a url']) {
+    await assert.rejects(verifyProduction({ ...input, ZG_HUB_ORIGIN: bad }, transport({ sap: true })), /ZG_HUB_ORIGIN/);
+  }
 });

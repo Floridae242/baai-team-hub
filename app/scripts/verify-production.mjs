@@ -1,10 +1,20 @@
 import { pathToFileURL } from 'node:url';
 
 const microsoft = 'https://login.microsoftonline.com';
-const sapHub = 'https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net';
+const defaultSapHub = 'https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const flowToken = /^[A-Za-z0-9_-]{43}$/;
 const employeeIdPattern = /^[A-Za-z0-9-]{1,64}$/;
+
+// Same rule as worker/core/hub.ts: ZG_HUB_ORIGIN is an https origin, otherwise the production hub.
+function sapHubOrigin(env) {
+  const value = env.ZG_HUB_ORIGIN?.trim();
+  if (!value) return defaultSapHub;
+  let url = null;
+  try { url = new URL(value); } catch { url = null; }
+  if (!url || url.protocol !== 'https:' || url.href !== url.origin + '/') throw new Error('ZG_HUB_ORIGIN ต้องเป็น https origin เท่านั้น');
+  return url.origin;
+}
 
 function approvedOrigin(value) {
   let origin;
@@ -83,7 +93,7 @@ export async function verifyProduction(env, fetchImpl = fetch) {
     /; SameSite=Lax/i.test(authCookie), 'การเข้าสู่ระบบไม่มีคุกกี้ OIDC ตามที่คาด');
 
   if (employeeId) {
-    const sap = await read(fetchImpl, sapHub + '/api/v1/employees/' + encodeURIComponent(employeeId), 'SAP Hub',
+    const sap = await read(fetchImpl, sapHubOrigin(env) + '/api/v1/employees/' + encodeURIComponent(employeeId), 'SAP Hub',
       { 'x-api-key': env.ZG_HUB_API_KEY, Accept: 'application/json' });
     check(sap.status === 200, 'ตรวจ SAP Employee Master ไม่สำเร็จ (HTTP ' + sap.status + ')');
     const payload = await json(sap, 'SAP Hub');

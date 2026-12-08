@@ -113,7 +113,7 @@ window.addEventListener('hashchange', (event) => {
     draftChanged = false;
     modal.close();
   }
-  if (portfolioDraft?.dirty && !location.hash.includes('edit=') && !window.confirm(discardQuestion)) {
+  if (portfolioUnsaved() && !location.hash.includes('edit=') && !window.confirm(discardQuestion)) {
     history.pushState(null, '', event.oldURL);
     return;
   }

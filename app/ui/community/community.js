@@ -180,3 +180,13 @@ async function showCoachStats() {
     if (modal.open && body.isConnected) body.innerHTML = `<p role="alert">${esc(error.message)}</p>`;
   }
 }
+
+// Drawn by React (web/community); `communityList` and `communityThread` above are the old screen.
+const loadCommunity = (params, sequence) => loadReactSection({
+  name: 'community', label: 'ชุมชน', url: communityEndpoint(params), element: 'community-content', sequence,
+  legacy: (data) => params.has('id') ? communityThread(data, params) : communityList(data, params), loading: 'กำลังโหลดกระทู้…',
+  mount: (element, data, onError) => reactPages.mountCommunity(element, {
+    data, query: params.toString(), user: { id: state.user.id, role: state.user.role }, requests: state.requests,
+    openPortfolios: state.members.filter((member) => member.portfolio_open).map((member) => member.id), personHref,
+  }, onError),
+});

@@ -189,3 +189,18 @@ app.addEventListener('submit', (event) => {
   if (location.hash === destination) render(true);
   else location.hash = destination;
 });
+
+// Drawn by React (web/help); `help` above is the old screen. The people found for a search come from the finder request.
+const helpView = (params) => statePageView('help', 'หาคนช่วย', help, params);
+statePages.help = {
+  label: 'หาคนช่วย',
+  mount: (element, params, onError) => reactPages.mountHelp(element, { state, query: params.toString() }, onError),
+};
+
+const loadFinder = (params, sequence) => loadReactSection({
+  name: 'finder', label: 'ผลการค้นหาคน', url: finderUrl(params), element: 'finder', sequence, holderId: 'react-finder',
+  legacy: (data) => finderResults(data, params), loading: 'กำลังค้นหา…', taken: (data) => { finderResult = data; },
+  mount: (element, data, onError) => reactPages.mountFinder(element, {
+    result: data, query: params.toString(), role: state.user.role, portfolioOpen: state.members.filter((member) => member.portfolio_open).map((member) => member.id),
+  }, onError),
+});

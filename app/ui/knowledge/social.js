@@ -102,7 +102,17 @@ async function submitComment(form) {
     await request(postApi(id, 'comments'), { body: form.elements.body.value });
     form.elements.body.value = '';
     const post = await request('/api/knowledge/' + encodeURIComponent(id));
-    if (form.isConnected) {
+    if (form.isConnected && redrawKnowledge && form.closest('[data-stack="react"]')) {
+      // React owns this panel: the page is drawn again from the new post rather than its html replaced under it.
+      // The old screen kept the reader's place; the browser would otherwise follow the new comment down the page.
+      const { scrollX, scrollY } = window;
+      const page = document.scrollingElement;
+      page.style.overflowAnchor = 'none';
+      redrawKnowledge(post);
+      window.scrollTo(scrollX, scrollY);
+      requestAnimationFrame(() => requestAnimationFrame(() => { page.style.overflowAnchor = ''; }));
+      document.getElementById('comments-title')?.focus({ preventScroll: true });
+    } else if (form.isConnected) {
       form.closest('.knowledge-comments').outerHTML = knowledgeComments(post);
       document.getElementById('comments-title').focus();
     }

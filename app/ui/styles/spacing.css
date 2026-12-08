@@ -2,8 +2,9 @@
 
 /* A panel next to one that sits inside a wrapper, or next to tabs, keeps the usual gap. */
 :where(.panel) + :where(div:not([class])) > :where(.panel:first-child),
+:where(.panel) + :where(div:not([class])) > :where(#react-page) > :where(.panel:first-child),
 :where(div:not([class])) + :where(.panel),
-#notice-content > .panel + .panel { margin-top: var(--baai-space-4); }
+#notice-content .panel + .panel { margin-top: var(--baai-space-4); }
 :where(.community-feed > .filter-links) + :where(.panel) { margin-top: var(--baai-space-2); }
 .panel + .work-permission { margin-top: var(--baai-space-3); }
 

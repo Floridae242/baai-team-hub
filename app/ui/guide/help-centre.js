@@ -118,3 +118,14 @@ function guidePage(params) {
   if (params.get('tab') === 'buttons') return helpButtonSearch(params);
   return helpHome(params);
 }
+
+// Drawn by React (web/guide); `guidePage` above is the old screen. The articles and lessons stay the shell's copy.
+const guideView = (params) => statePageView('guide', 'วิธีใช้', guidePage, params);
+statePages.guide = {
+  label: 'วิธีใช้',
+  mount: (element, params, onError) => reactPages.mountGuide(element, {
+    query: params.toString(), topics: guideTopics, pageNames: guidePageNames, routes: topicRoutes, lessons: myLessons(), pref: tourPref(),
+    firstTasks: firstTaskChoices(), commonTasks, pagesWithSpace, pageIds: allPages.map(([id]) => id),
+    can: { manager: isManager(), admin: isAdmin(), lead: isLead() }, teamHelp: state.preferences?.team.help?.value ?? null, support: state.support || '',
+  }, onError),
+};

@@ -3,22 +3,26 @@
 import type { ShiftResponse, ShiftScope } from '../../shared/types/period-shift';
 import type { TopicTask } from '../../shared/types/state';
 
-/**
- * Tasks with a date or an owner, for the calendar and "my work", oldest date first. At most 500: open tasks are
- * chosen before finished ones, and among finished ones the newest, so old finished work cannot push current work out.
- */
-function listTasks(db: Database, user: Actor): Promise<TopicTask[]> {
+// Open work is what the calendar is for, so it is not cut to fit the finished work. The limits only stop a runaway team
+// from sending an unbounded state: open tasks up to OPEN_TASK_LIMIT, then the newest finished ones up to DONE_TASK_LIMIT.
+const OPEN_TASK_LIMIT = 5000;
+const DONE_TASK_LIMIT = 300;
+
+/** Tasks with a date or an owner, for the calendar and "my work", oldest date first. */
+function listTasks(db: Transaction, user: Actor): Promise<TopicTask[]> {
   return all<TopicTask>(db, `
-  SELECT * FROM (
+  WITH task AS (
     SELECT e.id,e.topic_kind,e.topic_id,e.title,e.type,e.owner_id,e.due_on,e.status,o.display_name AS owner_name,
       COALESCE(s.site_code || ' · ' || s.name,p.title,d.title) AS topic_title
     FROM topic_entries e LEFT JOIN users o ON o.id=e.owner_id
     LEFT JOIN sites s ON e.topic_kind='site' AND s.team_id=e.team_id AND s.id=e.topic_id
     LEFT JOIN ndp_proposals p ON e.topic_kind='ndp' AND p.team_id=e.team_id AND p.id=e.topic_id
     LEFT JOIN skill_demands d ON e.topic_kind='skill' AND d.team_id=e.team_id AND d.id=e.topic_id
-    WHERE e.team_id=? AND e.status<>'archived' AND (e.due_on IS NOT NULL OR e.owner_id IS NOT NULL)
-    ORDER BY e.status='done',CASE WHEN e.status<>'done' THEN e.due_on END NULLS LAST,e.due_on DESC NULLS LAST,e.id
-    LIMIT 500) chosen
+    WHERE e.team_id=? AND e.status<>'archived' AND (e.due_on IS NOT NULL OR e.owner_id IS NOT NULL))
+  SELECT * FROM (
+    (SELECT * FROM task WHERE status<>'done' ORDER BY due_on NULLS LAST,id LIMIT ${OPEN_TASK_LIMIT})
+    UNION ALL
+    (SELECT * FROM task WHERE status='done' ORDER BY due_on DESC NULLS LAST,id LIMIT ${DONE_TASK_LIMIT})) chosen
   ORDER BY due_on NULLS LAST,id`, user.team_id);
 }
 
@@ -29,7 +33,7 @@ interface OpenRound { id: string; starts_on: string; due_at: string }
 
 // Deadlines only, and only for rounds with no report; period ranges and submission times stay.
 // The body is whatever the caller sent, so every field is checked here and not taken from its type.
-async function shiftDeadlines(db: Database, user: Actor, now: string, body: Record<string, unknown>): Promise<ShiftResponse> {
+async function shiftDeadlines(db: Database, user: Actor, now: string, body: JsonBody): Promise<ShiftResponse> {
   if (!isManager(user)) forbidden();
   const periodId = textField(body.period_id, 'รอบรายงาน', 100);
   const scope = choice(body.scope, shiftScopes, 'ขอบเขตการเลื่อน');

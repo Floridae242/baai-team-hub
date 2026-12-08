@@ -69,3 +69,14 @@ app.addEventListener('click', (event) => {
   row?.focus();
   row?.scrollIntoView({ block: 'center' });
 });
+
+// Drawn by React (web/leaderboard); boardView above is the old screen.
+const loadLeaderboard = (params, sequence) => loadReactSection({
+  name: 'leaderboard', label: 'อันดับ', url: leaderboardUrl(params), element: 'leaderboard', sequence,
+  legacy: boardView, loading: 'กำลังนับคะแนน…',
+  taken: (data) => { boardData = data; },
+  mount: (element, data, onError) => reactPages.mountLeaderboard(element, {
+    data, userId: state.user.id, userRole: state.user.role,
+    personHref: (id) => state.members.find((item) => item.id === id)?.portfolio_open ? personHref(id) : null,
+  }, onError),
+}).then(() => applySearch());

@@ -76,6 +76,16 @@ function reportPage(params) {
     </form>`, '', 'info');
 }
 
+// Drawn by React (web/report); `reportPage` above is the old screen. The text is built by the shell on submit.
+const reportView = (params) => statePageView('report', 'แจ้งปัญหา', reportPage, params);
+statePages.report = {
+  label: 'แจ้งปัญหา',
+  mount: (element, params, onError) => reactPages.mountReport(element, {
+    from: params.get('from') || 'overview', now: localInput(new Date().toISOString()), support: state.support || '',
+    pages: allPages.map(([id, , title]) => [id, title]),
+  }, onError),
+};
+
 function reportText(form) {
   const { page, time, symptom } = Object.fromEntries(new FormData(form));
   const title = allPages.find(([id]) => id === page)?.[2] ?? page;
@@ -106,7 +116,7 @@ app.addEventListener('submit', async (event) => {
     }
     return;
   }
-  if (form.id !== 'profile-form') return;
+  if (form.id !== 'profile-form' || form.closest('#react-page')) return;
   event.preventDefault();
   const button = form.querySelector('[type=submit]');
   const error = document.getElementById('profile-error');
@@ -126,7 +136,7 @@ app.addEventListener('submit', async (event) => {
 });
 
 app.addEventListener('change', async (event) => {
-  if (event.target.id !== 'profile-avatar') return;
+  if (event.target.id !== 'profile-avatar' || event.target.closest('#react-page')) return;
   const [file] = event.target.files;
   if (!file) return;
   const error = document.getElementById('profile-error');
@@ -143,4 +153,14 @@ app.addEventListener('change', async (event) => {
   } catch (failure) {
     error.textContent = failure.message;
   }
+});
+
+// Drawn by React (web/profile); `profileView` above is the old screen.
+const loadProfile = (params, sequence) => loadReactSection({
+  name: 'profile', label: 'โปรไฟล์', url: profileUrl(params), element: 'profile-content', sequence,
+  legacy: profileView, loading: 'กำลังโหลดโปรไฟล์…',
+  mount: (element, data, onError) => reactPages.mountProfile(element, {
+    data, request: (url, body) => request(url, body), shell: { teamName: state.user.team_name, employee: state.employee ?? null, uploads: Boolean(state.uploads) },
+    saved: () => { render(); showNotice('บันทึกโปรไฟล์แล้ว'); },
+  }, onError),
 });

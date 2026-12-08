@@ -6,9 +6,9 @@
 
 | ส่วน | เป้าหมาย | วันนี้ |
 |---|---|---|
-| Frontend | React + TypeScript + Vite | หน้า **ปฏิทินงาน** เป็น React แล้ว หน้าอื่นและโครงหน้า (เมนู router หน้าต่าง ทัวร์) ยังเป็น JavaScript เดิม |
-| Backend | Node.js + TypeScript | `worker/calendar/calendar.ts` (`listTasks`, `shiftDeadlines`) ที่เหลือเป็น JavaScript แอปเดียวเหมือนเดิม |
-| API | REST เดิม มี types | types ของส่วนที่ปฏิทินอ่านจาก `/api/state`, ของ `/api/period-shift` และรูปข้อความผิดพลาด ใน `shared/types/` |
+| Frontend | React + TypeScript + Vite | หน้า **ปฏิทินงาน**, **พอร์ต** (รวมตัวแต่งพอร์ต) และ **อันดับการแบ่งปัน** เป็น React แล้ว หน้าอื่นและโครงหน้า (เมนู router หน้าต่าง ทัวร์) ยังเป็น JavaScript เดิม |
+| Backend | Node.js + TypeScript | **ย้ายครบแล้ว** ไฟล์ทั้งหมดใน `worker/` และ `shared/workspace-return.ts` เป็น `.ts` (ไฟล์เฉพาะโหมดพัฒนา `modes-dev.ts`, `google.ts` ตรวจด้วย `tsconfig.dev.json`; `npm run typecheck` ตรวจทั้งสองชุด) output หลัง build เทียบกับ JavaScript เดิมแล้วเหมือนกัน ยกเว้นชื่อค่าคงที่ `frames`→`frameChoices` ใน portfolio และตัวแปร catch ใน `index.ts` (ชื่อชนกับตัวแปรของ DOM) |
+| API | REST เดิม มี types | `shared/types/api.ts`: รูป error ทุกกรณี, request body และผลลัพธ์ของ route เขียนส่วนใหญ่ (`WriteRoutes`) ตรวจกับ server จริงใน `tests/api-contract.test.mjs`; ผลอ่านของปฏิทินอยู่ใน `shared/types/state.ts` ผลอ่านของหน้าอื่นเพิ่มเมื่อหน้านั้นย้าย |
 | Database, Auth, UI, Deploy, Test | เดิม | ไม่เปลี่ยน: `pg` + SQL เดิม, ไม่มี migration ใหม่, Entra และ session เดิม, CSS/asset เดิม, Docker เดิม |
 
 **ปฏิทินไม่มี API อ่านของตัวเอง** และไม่ได้สร้างใหม่ หน้าสร้างจาก `/api/state` ที่โครงหน้าโหลดไว้แล้ว ตัวกรองเป็นพารามิเตอร์ใน URL ตรวจและกำหนด type ฝั่งหน้าเว็บ (`web/calendar/settings.ts`) การเขียนอย่างเดียวที่เป็นของปฏิทินคือ `/api/period-shift` การแก้อื่นใช้ฟอร์มและ API ของหน้าต้นทาง
@@ -71,6 +71,25 @@
 | Route | โค้ดที่ใช้ |
 |---|---|
 | `#calendar` | `web/calendar/` (React) · สำรอง `ui/calendar/calendar.js` |
+| พอร์ตใน `#learning` (อ่านและแต่ง) | `web/portfolio/` (React) · สำรอง `ui/learning/portfolio.js` ปิดด้วย `BAAI_LEGACY_PAGES=portfolio` หรือ `?ui=legacy` |
+| `#leaderboard` | `web/leaderboard/` (React) · สำรอง `ui/help/leaderboard.js` ปิดด้วย `BAAI_LEGACY_PAGES=leaderboard` |
+| `#members` (รายชื่อสมาชิก) | `web/members/` (React) · สำรอง `directory()` ใน `ui/collab/notices.js` ปิดด้วย `BAAI_LEGACY_PAGES=members` |
+| `#profile` (ดูและแก้โปรไฟล์) | `web/profile/` (React) · สำรอง `profileView` ใน `ui/learning/profile.js` ปิดด้วย `BAAI_LEGACY_PAGES=profile` |
+| `#notifications` (รายการแจ้งเตือนและตั้งค่า) | `web/notifications/` (React) · สำรอง `noticeContent` ใน `ui/collab/notices.js` ปิดด้วย `BAAI_LEGACY_PAGES=notifications` ปุ่มอ่าน/ล้าง/บันทึกและลิงก์แจ้งเตือนยังเป็นของโครงหน้า (อ่าน `data-action`, `data-notice`, `#notice-settings`) |
+| `#skills` (รายการ หัวข้อ ความพร้อม) | `web/skills/` (React วาดจาก `state`) · สำรอง `skills()` ใน `ui/skills/skills.js` ปิดด้วย `BAAI_LEGACY_PAGES=skills` · ตัวช่วยร่วมของ React อยู่ `web/shared/kit.tsx` · พื้นที่ทำงาน/ไฟล์แนบ/ผลรายคน/ถังขยะเป็นช่องว่างที่โครงหน้าเติมหลังวาด (`loadStateParts`) |
+| `#ndp` (กระดาน รายการ หัวข้อ) | `web/ndp/` (React วาดจาก `state`) · สำรอง `ndp()` ใน `ui/ndp/ndp.js` ปิดด้วย `BAAI_LEGACY_PAGES=ndp` · แผง “บทเรียนจากงาน” ใช้ `WorkKnowledge` ใน `web/shared/kit.tsx` |
+| `#ctc` (รอบรายงาน หัวข้อรอบ พื้นที่ไซต์ ตารางตามรอบ) | `web/ctc/` (React วาดจาก `state`) · สำรอง `ctc()` ใน `ui/ctc/ctc.js` ปิดด้วย `BAAI_LEGACY_PAGES=ctc` |
+| `#trash` (ถังขยะของฉัน/ของทีม) | `web/trash/` (React ผ่าน `loadReactSection`) · สำรอง `trashLoad` ใน `ui/admin/trash.js` ปิดด้วย `BAAI_LEGACY_PAGES=trash` · ฟอร์มกรองและปุ่มกู้คืนยังเป็นของโครงหน้า |
+| `#help` (ค้นหาคน คำขอเข้า คำขอที่ส่ง) | `web/help/` (หน้าจาก `state` + ผลค้นหาคนผ่าน `loadReactSection` ชื่อ `finder`) · สำรอง `help()`/`finderResults` ใน `ui/help/help.js` ปิดด้วย `BAAI_LEGACY_PAGES=help,finder` · ฟอร์มและปุ่มเปลี่ยนสถานะเป็นของโครงหน้า |
+| `#community` (รายการกระทู้ หมวด กรอง กระทู้เดียวพร้อมคำตอบ) | `web/community/` (React ผ่าน `loadReactSection`) · สำรอง `communityList`/`communityThread` ใน `ui/community/community.js` ปิดด้วย `BAAI_LEGACY_PAGES=community` · หัวหน้าหน้า เมนู ⋯ ฟอร์มและปุ่มเป็นของโครงหน้า |
+| `#knowledge`, `#aar`, `#my-knowledge` (รายการ ตัวกรอง โพสต์เดียว ความคิดเห็น) | `web/knowledge/` (React ผ่าน `loadReactSection`) · สำรอง `knowledgeList`/`knowledgeDetail` ใน `ui/knowledge/knowledge.js` ปิดด้วย `BAAI_LEGACY_PAGES=knowledge` · แผนที่หัวข้อ เรื่องที่เกี่ยวข้อง ไฟล์แนบ ปุ่มถูกใจ/บันทึก/ความคิดเห็น และตัวแก้โพสต์เป็นของโครงหน้า |
+| `#admin` (หน้าแรก, รายการทุกโมดูล, ประวัติ, สถานะระบบ) | `web/admin/` (ข้อมูลที่เชลล์ดึงแล้ววาดลง `#admin-content`) · สำรองฟังก์ชัน html เดิมใน `ui/admin/admin.js` ปิดด้วย `BAAI_LEGACY_PAGES=admin` · หน้า team, logs และกล่องโต้ตอบ/คำสั่ง (`data-adm`) ยังเป็นของเชลล์ |
+| `#guide` (วิธีใช้: อยากทำอะไร, แต่ละหน้า, ค้นชื่อปุ่ม, บทความ) | `web/guide/` (หน้าจาก `state`; เนื้อหาบทความและบทเรียนเป็นของเชลล์ ส่งเข้าเป็น props) · สำรอง `guidePage()` ใน `ui/guide/help-centre.js` ปิดด้วย `BAAI_LEGACY_PAGES=guide` · ตัวโค้ช/บทเรียน (`coach.js`, `lessons.js`) อยู่ใน ruling ของเชลล์ |
+| ตั้งค่าทีม (`#overview?settings=1`) | `web/settings/` (เนื้อหาที่เชลล์ดึง `/api/settings` แล้ววาดลง `#settings-content`; หัวเรื่องและฟอร์มเป็นของเชลล์) · สำรอง `settingsContent()` ปิดด้วย `BAAI_LEGACY_PAGES=settings` |
+| `#report` (แจ้งปัญหา) | `web/report/` (หน้าจาก `state`) · สำรอง `reportPage()` ใน `ui/learning/profile.js` ปิดด้วย `BAAI_LEGACY_PAGES=report` · ข้อความที่คัดลอกสร้างโดยเชลล์ตอนกดส่ง |
+| `#learning` (การเรียนรู้: พอร์ต ระเบียน ตารางแชร์ timeline รายเดือน) | `web/learning/` (โครงหน้าจาก `state` + ส่วนที่เชลล์ดึงข้อมูลแล้ววาดลงช่อง) · สำรอง `learning()` ใน `ui/learning/learning.js` ปิดด้วย `BAAI_LEGACY_PAGES=learning` (พอร์ตแยกปิดได้ด้วย `portfolio`) |
+| `#overview` (ภาพรวม การ์ดเริ่มต้น แบนเนอร์คำขอ บล็อกตามลำดับที่ปรับเอง) | `web/overview/` (หน้าจาก `state`) · สำรอง `overview()` ใน `ui/home/home.js` ปิดด้วย `BAAI_LEGACY_PAGES=overview` · ความรู้ล่าสุดและตัวเลขภาพรวมเป็นของโครงหน้า |
+| ฟอร์มการ์ดผลงาน, ขอคำปรึกษา, ถังขยะ, ตั้งกติกาคะแนน | โครงหน้าเดิม (React ส่ง `data-action` ให้โครงหน้าเปิดหน้าต่าง) |
 | หน้าต่างรายการในปฏิทิน, “งานถัดไปของฉัน” ที่หน้าภาพรวม | `ui/calendar/calendar.js` |
 | ทุกหน้าที่เหลือ | `ui/` เดิม |
 
@@ -99,6 +118,8 @@
 | CSS (Brotli) | 14.9 KB | 14.9 KB |
 | React bundle (Brotli) โหลดเมื่อเปิดปฏิทินครั้งแรก แล้วแคชจนมีรุ่นใหม่ | – | **69.0 KB** |
 
+**วัดซ้ำ 8 ธ.ค. 2569 หลังย้ายครบทุกเส้นทาง (ภาพรวมเป็น React จึงโหลด bundle ตั้งแต่เปิดแอป):** เปิด `#calendar` เดสก์ท็อป 55 → 66 ms, มือถือจำลอง CPU ช้า 4 เท่า 176 → 225 ms, กดเมนู 26 → 28 / 51 → 58 ms, เปลี่ยนเดือน 14 → 14.4 / 16.1 → 16.2 ms; สคริปต์โครงหน้า 101.3 → 106.0 KB, CSS 14.9 → 15.0 KB, React bundle 105.7 KB (Brotli, ระดับสูงสุดของสคริปต์วัด)
+
 \* บีบอัดด้วยระดับสูงสุดในสคริปต์วัด หน่วย 1 KB = 1,000 ไบต์ server จริงบีบ asset ด้วยระดับ 9 ตัวเลขจึงต่างจากรายงานก่อนหน้า
 
 **ข้อสังเกต:** หน้าที่ไม่ใช่ปฏิทินแทบไม่เปลี่ยน แต่การเปิดปฏิทินครั้งแรกต้องโหลดเพิ่มราว 69 KB (ส่วนใหญ่คือ React) และช้าลงบนเครื่องช้า บนเครือข่ายมือถือที่ช้าจะเห็นชัดกว่าตัวเลขนี้ ต้องวัดบน UAT จุดคุ้มคือเมื่อมีหลายหน้าใช้ bundle เดียวกัน ถ้า UAT พบว่าการเปิดครั้งแรกช้าหรือทัวร์ขั้นแรกขึ้นว่าไม่พบจุดชั่วขณะ ทางแก้ที่เตรียมไว้คือโหลด bundle ตอนเครื่องว่างหลังหน้าแรกแสดง (ยังไม่ได้ทำ แลกกับการโหลด 69 KB แม้ไม่เปิดปฏิทิน)
@@ -111,11 +132,13 @@
 
 ## 6. ลำดับย้ายส่วนที่เหลือ
 
+**ตัวเชื่อมกลาง:** หน้าที่ข้อมูลโหลดแยกจากโครงหน้า (พอร์ต, อันดับ) ใช้ `loadReactSection` ใน `ui/core/react-sections.js`: โครงหน้าโหลดข้อมูลเอง (error, retry, session หมดอายุเหมือนเดิม) แล้วส่งให้ `web/<หน้า>/` มีทางกลับครบสามทางโดยไม่ต้องเขียนซ้ำ **ข้อสังเกตจากการย้าย:** ฟอร์มกลางทั้งหมด (`formDialog`, `field`, ...) สร้าง HTML เป็นสตริงและ 50 จุดเรียกใช้ จึงย้ายเป็นชุดสุดท้ายพร้อมโครงหน้า ส่วนหน้าอ่านที่เปิดฟอร์มด้วย `data-action` ย้ายก่อนได้ (ลำดับจริงจึงต่างจากตารางเล็กน้อย)
+
 ย้ายทีละหน้า ผ่านเกณฑ์ข้อ 7 แล้วจึงเริ่มหน้าถัดไป
 
 | ลำดับ | ส่วน | เหตุผล / ความเสี่ยง |
 |---|---|---|
-| 1 | พอร์ต (`ui/learning/portfolio.js`, 300 บรรทัด) | ดูแลยาก มีสถานะร่างในหน้า ขอบเขตชัด มีเทสต์ของตัวเอง **หน้าแรกที่ React ต้องเขียนข้อมูล:** เพิ่ม API client ที่มี type ใช้ session และข้อความผิดพลาดเดิม พร้อม `worker/learning/portfolio.js` เป็น TS |
+| 1 ✅ | พอร์ต (`ui/learning/portfolio.js`, 300 บรรทัด) ย้ายแล้ว 6 ธ.ค. 2569: ร่างของตัวแต่งอยู่ใน `web/portfolio/draft.ts` (ระดับโมดูล) จึงอยู่รอดเมื่อโครงหน้าวาดใหม่; ข้อมูลโหลดโดยโครงหน้าเดิม (error, retry, session หมดอายุเหมือนเดิม) ส่ง `request` ของโครงหน้าให้ `web/shared/api.ts` | ดูแลยาก มีสถานะร่างในหน้า ขอบเขตชัด มีเทสต์ของตัวเอง **หน้าแรกที่ React ต้องเขียนข้อมูล:** เพิ่ม API client ที่มี type ใช้ session และข้อความผิดพลาดเดิม พร้อม `worker/learning/portfolio.js` เป็น TS |
 | 2 | ฟอร์มกลาง (`ui/core/forms.js`, `dialogs.js`, `submit.js`) และหน้าต่างรายการปฏิทิน | ทุกหน้าพึ่งส่วนนี้ ย้ายแล้วจึงลบ `ui/calendar/calendar.js` ได้ (ร่วมกับข้อ 3) |
 | 3 | ภาพรวม | ใช้ model ปฏิทินเดียวกัน |
 | 4 | อัปเดตไซต์ CTC และพื้นที่ทำงานร่วม | หน้าที่ใช้ประจำ มีสิทธิ์หลายระดับ |
@@ -123,7 +146,7 @@
 | 6 | NDP, ทักษะ, ชุมชน, หาคนช่วย | ขนาดเล็กถึงกลาง |
 | 7 | Admin Center, ถังขยะ, ศูนย์วิธีใช้ | คนใช้น้อยหรือผูกกับทุกหน้า ย้ายท้ายสุดพร้อม router และโครงหน้า |
 
-Backend ย้ายตามหน้าที่ย้าย: ฟังก์ชันของฟีเจอร์นั้นเป็น `.ts` ใน `worker/<ฟีเจอร์>/` เมื่อย้าย `worker/core/input.js` และ `queries.js` ให้ลบบรรทัดใน `types/worker-scope.d.ts`
+Backend ย้ายครบแล้วทั้งชุด (ไม่ต้องตามหน้า) `types/worker-scope.d.ts` เหลือเฉพาะประกาศที่จำเป็น: ชนิดกลาง (Row, Database ฯลฯ), ค่าที่ build ฝังให้ (`HTML`, `JS`, `MEDIA`, `BUILD_ID`) และฟังก์ชันของไฟล์ที่เป็น module (`index.ts`, `calendar.ts` มี `export`/`import` จึงไม่เป็น global)
 
 ## 7. เกณฑ์ผ่านของหนึ่งหน้า
 
@@ -138,3 +161,7 @@ Backend ย้ายตามหน้าที่ย้าย: ฟังก์�
 บนเครื่องเท่านั้น: ข้อมูลสมมติ, Chrome, PGlite และ PostgreSQL ใน Docker, image `linux/amd64`
 
 ยังรอ UAT: เข้าระบบด้วย Entra แล้วเปิดลิงก์ `#calendar` ตรง ๆ, ข้อมูลจริงจำนวนมาก, ความเร็วผ่านเครือข่ายและ proxy ของบริษัท, Safari และมือถือจริง, ลองตั้ง `BAAI_LEGACY_PAGES` บน App Service
+
+## Ruling: the shell stays host JavaScript until UAT
+
+The router, events, forms, dialogs and `ui/core/react-sections.js` stay in `ui/*.js`, like the old screens. They are what makes the three rollbacks work (the setting, `?ui=legacy`, and the automatic fallback when the bundle does not load), and React pages already use them through `data-action`, `data-filter` and `[data-*]` leaves. Moving them into React would remove that rollback. Revisit after UAT, when the old screens are retired.

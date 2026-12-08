@@ -161,7 +161,7 @@ function memberForm(item = {}, detailsOnly = false) {
     field('display_name', 'ชื่อสมาชิก', item.display_name, { max: 100 }) +
     (detailsOnly ? `<p class="field-hint">เปลี่ยนบทบาท เปิดหรือปิดสมาชิกที่ Admin Center → สมาชิกและบทบาท ซึ่งแสดงผลกระทบก่อนยืนยัน</p>` :
       select('role', 'บทบาท', item.role || 'member', Object.entries(labels.role)) + toggle('active', 'เปิดใช้งานสมาชิก', item.active ?? true)) +
-    (state.user.team_slug === 'baai' ? '' : toggle('can_propose', 'ให้สิทธิ์ส่งข้อเสนอ NDP', item.can_propose)),
+    (state.user.team_open ? '' : toggle('can_propose', 'ให้สิทธิ์ส่งข้อเสนอ NDP', item.can_propose)),
     '/api/settings/members', 'member');
 }
 

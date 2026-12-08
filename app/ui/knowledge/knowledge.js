@@ -450,3 +450,43 @@ function knowledgeMetrics(data) {
         return `<li>${textLink(link(type === 'aar' ? 'aar' : 'knowledge', type === 'aar' ? {} : { type }), `${name} ${total}`)}</li>`;
       }).join('')}</ul></div></section>`;
 }
+
+function loadWorkKnowledge(sequence) {
+  const holder = document.getElementById('work-knowledge-posts');
+  if (!holder) return;
+  const query = new URLSearchParams(holder.dataset.query);
+  void loadExtra('/api/knowledge?' + query, holder.id, (result) => workKnowledgePosts(result, query), sequence);
+}
+
+// Drawn by React (web/knowledge); `knowledgeList` and `knowledgeDetail` above are the old screen.
+// Set while a React detail page is on screen: draws it again from fresh data, without a loading state or a new request.
+let redrawKnowledge = null;
+const loadKnowledge = (page, params, sequence) => {
+  const detail = params.has('id');
+  return loadReactSection({
+    name: 'knowledge', label: 'คลังความรู้', url: knowledgeEndpoint(page, params), element: 'knowledge-content', sequence,
+    errorHeading: detail ? heading('เปิดโพสต์ไม่ได้', '', textLink(knowledgeBack(page, params), 'กลับไปยังรายการ')) : '',
+    legacy: (result) => detail ? knowledgeDetail(result, page, params) : knowledgeList(result, page, params),
+    loading: detail ? 'กำลังโหลดโพสต์…' : 'กำลังโหลดคลังความรู้…',
+    taken: (result) => { if (detail) shownPost = result; },
+    mount: (element, data, onError) => {
+      const draw = (current) => reactPages.mountKnowledge(element, {
+        data: current, page, query: params.toString(), user: { id: state.user.id, role: state.user.role },
+        members: state.members.map((member) => ({ id: member.id, display_name: member.display_name })),
+        openPortfolios: state.members.filter((member) => member.portfolio_open).map((member) => member.id), personHref, originalSource,
+      }, onError);
+      let unmount = draw(data);
+      redrawKnowledge = (next) => {
+        unmount();
+        shownPost = next;
+        unmount = draw(next);
+        // The leaves the shell fills are empty again after a redraw.
+        const sequence = routeRender;
+        void loadEvidencePanels(sequence);
+        void loadTopic(sequence);
+        if (document.getElementById('knowledge-related')) void loadRelatedKnowledge(shownPost, sequence);
+      };
+      return () => { redrawKnowledge = null; unmount(); };
+    },
+  });
+};

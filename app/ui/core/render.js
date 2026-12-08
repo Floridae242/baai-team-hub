@@ -53,10 +53,13 @@ function render(focus = false) {
   const isSettings = page === 'overview' && params.has('settings') && isManager();
   const isKnowledge = knowledgePages.includes(page);
   // Leaving the editor drops an unsaved layout; the hash handler has already asked.
-  if (page !== 'learning' || !params.get('edit')) portfolioDraft = null;
+  if (page !== 'learning' || !params.get('edit')) {
+    portfolioDraft = null;
+    reactPages?.dropPortfolioDraft?.();
+  }
   const view = isSettings ? settings() : isKnowledge ? knowledgeView(page, params) :
-    { overview, community, calendar: calendarView, ctc, ndp, skills, learning, help, leaderboard, notifications: notificationsPage, members: membersPage,
-      profile: profilePage, guide: guidePage, report: reportPage, admin: adminPage, trash: trashPage }[page](params);
+    { overview: overviewView, community, calendar: calendarView, ctc: ctcView, ndp: ndpView, skills: skillsView, learning: learningView, help: helpView, leaderboard, notifications: notificationsPage, members: membersPage,
+      profile: profilePage, guide: guideView, report: reportView, admin: adminPage, trash: trashPage }[page](params);
   const navLink = ([id, symbol, title]) =>
     `<a href="${esc(pageHref(id))}"${id === page && !isSettings ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`;
   const inMore = !isSettings && pages.slice(primaryPages).some(([id]) => id === page);
@@ -90,6 +93,7 @@ function render(focus = false) {
   </main></div>`;
   app.querySelector('.content')?.setAttribute('data-page', page);
   enterReactPage(page, params, focus, sequence);
+  enterStatePage(page, params, focus, sequence);
   document.title = (isSettings ? 'ตั้งค่าทีม' : allPages.find(([id]) => id === page)[2]) + ' · BAAI Team Hub';
   fillDeveloperControls();
   applySearch();
@@ -97,21 +101,17 @@ function render(focus = false) {
   restoreFocus();
   void loadEvidencePanels(sequence);
   void loadTopic(sequence);
-  if (page === 'notifications') void loadExtra('/api/notifications', 'notice-content', noticeContent, sequence);
-  if (page === 'members') void loadExtra('/api/directory', 'member-content', directory, sequence).then(() => applySearch());
-  if (page === 'profile') void loadExtra(profileUrl(params), 'profile-content', profileView, sequence);
+  if (page === 'notifications') void loadNotices(sequence);
+  if (page === 'members') void loadMembers(sequence);
+  if (page === 'profile') void loadProfile(params, sequence);
   if (document.getElementById('finder')) {
-    void loadExtra(finderUrl(params), 'finder', (data) => finderResults(data, params), sequence);
+    void loadFinder(params, sequence);
   }
   if (document.getElementById('leaderboard')) {
-    void loadExtra(leaderboardUrl(params), 'leaderboard', boardView, sequence).then(() => applySearch());
-  }
-  if (document.getElementById('portfolio')) {
-    void loadExtra(portfolioUrl(params.get('member')), 'portfolio', (data) => portfolioView(data, params), sequence);
+    void loadLeaderboard(params, sequence);
   }
   if (page === 'community') {
-    void loadExtra(communityEndpoint(params), 'community-content',
-      (data) => params.has('id') ? communityThread(data, params) : communityList(data, params), sequence)
+    void loadCommunity(params, sequence)
       .then(() => {
         if (sequence !== routeRender) return;
         restoreFocus();
@@ -124,61 +124,25 @@ function render(focus = false) {
         }
       });
   }
-  if (page === 'overview' && !isSettings) {
-    void loadExtra('/api/knowledge', 'knowledge-recent', recentKnowledge, sequence);
-    if (document.getElementById('knowledge-metrics')) {
-      void loadExtra('/api/knowledge/metrics', 'knowledge-metrics', knowledgeMetrics, sequence);
-    }
-  }
+  if (page === 'overview' && !isSettings && document.getElementById('knowledge-recent')) loadOverviewParts(sequence);
   if (isKnowledge) {
     const detail = params.has('id');
     const pendingTitle = detail && app.querySelector('h1');
-    let post;
-    void loadExtra(knowledgeEndpoint(page, params), 'knowledge-content',
-      (result) => {
-        if (!detail) return knowledgeList(result, page, params);
-        post = result;
-        return knowledgeDetail(result, page, params);
-      }, sequence,
-      detail ? `${heading('เปิดโพสต์ไม่ได้', '', textLink(knowledgeBack(page, params), 'กลับไปยังรายการ'))}` : '').then((element) => {
+    void loadKnowledge(page, params, sequence).then((element) => {
         if (element && focus && pendingTitle && document.activeElement === document.body) element.querySelector('h1')?.focus();
         if (element) void loadEvidencePanels(sequence);
         if (sequence === routeRender && element?.querySelector('#topic-map')) {
           void loadExtra('/api/knowledge/topics', 'topic-map', topicMap, sequence);
         }
         if (sequence === routeRender && element?.querySelector('#knowledge-related')) {
-          void loadRelatedKnowledge(post, sequence);
+          void loadRelatedKnowledge(shownPost, sequence);
         }
       });
   }
-  const workPosts = document.getElementById('work-knowledge-posts');
-  if (workPosts) {
-    const query = new URLSearchParams(workPosts.dataset.query);
-    void loadExtra('/api/knowledge?' + query, workPosts.id, (result) => workKnowledgePosts(result, query), sequence);
-  }
-  if (isSettings) void loadExtra('/api/settings', 'settings-content', (value) => {
-    config = value;
-    return settingsContent(value);
-  }, sequence);
-  if (document.getElementById('learning-results')) {
-    void loadExtra('/api/learning', 'learning-results', learningRecords, sequence);
-  }
-  if (document.getElementById('sharing-results')) {
-    const month = params.get('month') ? '?' + new URLSearchParams({ month: params.get('month') }) : '';
-    void loadExtra('/api/knowledge/contributions' + month, 'sharing-results', sharingTable, sequence);
-  }
-  if (document.getElementById('timeline-results')) {
-    const member = params.get('member') ? '?' + new URLSearchParams({ member: params.get('member') }) : '';
-    void loadExtra('/api/learning/timeline' + member, 'timeline-results', (data) => timeline(data, params), sequence)
-      .then(() => { if (sequence === routeRender) restoreFocus(); });
-  }
-  if (document.getElementById('monthly-results')) {
-    void loadExtra('/api/knowledge/monthly', 'monthly-results', monthlySharing, sequence);
-  }
-  const itemId = params.get('id');
-  if (document.getElementById('skill-results')) {
-    void loadExtra('/api/skills/' + encodeURIComponent(itemId), 'skill-results', (value) => resultTable(value.results), sequence);
-  }
+  loadWorkKnowledge(sequence);
+  if (isSettings) void loadSettings(sequence);
+  if (page === 'learning') loadLearningParts(params, sequence);
+  loadSkillResults(params, sequence);
   showKept(kept);
   restoreScroll();
   markSaved();

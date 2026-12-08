@@ -230,14 +230,18 @@ function myTasks() {
 }
 
 // The signed-in person's overdue work, then what falls due in the next 7 days.
-function nextWork() {
+function nextWorkItems() {
   const start = today();
   const end = addDays(start, 6);
   const skills = state.demands.filter((item) => item.status === 'open' && item.my_level === null && item.starts_on <= end && item.ends_on >= start)
     .map((item) => ({ date: item.starts_on, kind: 'ประเมินทักษะ (เริ่มใช้)', title: item.title, url: link('skills', { id: item.id }) }));
   const own = myTasks().filter((item) => item.late || (item.due_on >= start && item.due_on <= end))
     .map((item) => ({ date: item.due_on, kind: item.kind, title: item.title, url: item.href, late: item.late }));
-  const items = [...own, ...skills].sort((a, b) => a.date.localeCompare(b.date));
+  return [...own, ...skills].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function nextWork() {
+  const items = nextWorkItems();
   return `${items.length ? `<ul class="next-list">${items.slice(0, 6).map((item) => `<li class="next-item${item.late ? ' late' : ''}">
     <a href="${esc(item.url)}"><b>${esc(longDay(item.date))}</b> <span>${esc(item.kind)} · ${esc(item.title)}</span></a></li>`).join('')}</ul>` :
     `<div class="next-empty">${mascot('empty')}<p>ไม่มีงานที่ครบกำหนดใน 7 วันนี้</p></div>`}

@@ -61,7 +61,8 @@ const trashRowView = (item) => `<article class="compact-item trash-row">
 function trashPage(params) {
   const scope = isManager() && params.get('scope') === 'team' ? 'team' : 'mine';
   const sequence = ++trashSequence;
-  queueMicrotask(() => void trashLoad(params, scope, sequence));
+  const drawn = routeRender;
+  queueMicrotask(() => void (reactSection('trash') ? loadTrash(params, scope, drawn) : trashLoad(params, scope, sequence)));
   const tabs = isManager() ? buttonLink(link('trash'), 'ของฉัน', scope === 'mine' ? 'primary' : 'secondary') +
     buttonLink(link('trash', { scope: 'team' }), 'ของทีม', scope === 'team' ? 'primary' : 'secondary') : '';
   return heading(scope === 'team' ? 'ถังขยะของทีม' : 'ถังขยะของฉัน',
@@ -69,24 +70,38 @@ function trashPage(params) {
     tabs ? `<div class="row-actions">${tabs}</div>` : '') + '<div id="trash-content"><div class="loading-block" role="status"><span>กำลังโหลด…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
-async function trashLoad(params, scope, sequence) {
+function trashQuery(params, scope) {
   const query = new URLSearchParams({ scope });
   for (const key of ['type', 'by', 'from', 'to', 'q']) if (params.get(key)) query.set(key, params.get(key));
+  return query;
+}
+
+// Drawn by React (web/trash); `trashLoad` below is the old screen.
+const loadTrash = (params, scope, sequence) => loadReactSection({
+  name: 'trash', label: 'ถังขยะ', url: '/api/trash?' + trashQuery(params, scope), element: 'trash-content', sequence,
+  legacy: (data) => trashContentHtml(data, params, scope), loading: 'กำลังโหลด…',
+  mount: (element, data, onError) => reactPages.mountTrash(element, { data, scope, query: params.toString() }, onError),
+});
+
+function trashContentHtml(data, params, scope) {
+  const chosen = (key) => params.get(key) || '';
+  const pick = (name, label, items, any) => `<div class="formgroup"><label for="trash-${name}">${label}</label>
+    <select id="trash-${name}" name="${name}">${options(items, chosen(name), any)}</select></div>`;
+  const input = (name, label, type) => `<div class="formgroup"><label for="trash-${name}">${label}</label>
+    <input id="trash-${name}" name="${name}" type="${type}" maxlength="120" value="${esc(chosen(name))}"></div>`;
+  return `<form class="adm-filters" data-trash-filter="${scope}" role="search">
+    ${input('q', 'ค้นชื่อรายการ', 'search')}${pick('type', 'ประเภท', data.types.map((item) => [item.value, item.label]), 'ทุกประเภท')}
+    ${scope === 'team' ? pick('by', 'ผู้ลบ', data.people.map((item) => [item.id, item.display_name]), 'ทุกคน') : ''}
+    ${input('from', 'ลบตั้งแต่วันที่', 'date')}${input('to', 'ถึงวันที่', 'date')}
+    <button type="submit" class="btn secondary">ค้นหา</button></form>
+    ${scope === 'mine' ? `<p class="field-hint">กู้คืนเองได้ภายใน ${data.days} วันนับจากวันที่ลบ</p>` : ''}` +
+    panel(`${data.total} รายการ`, data.items.map(trashRowView).join('') || empty('ไม่มีรายการในถังขยะ'), '', 'document');
+}
+
+async function trashLoad(params, scope, sequence) {
   let html;
   try {
-    const data = await request('/api/trash?' + query);
-    const chosen = (key) => params.get(key) || '';
-    const pick = (name, label, items, any) => `<div class="formgroup"><label for="trash-${name}">${label}</label>
-      <select id="trash-${name}" name="${name}">${options(items, chosen(name), any)}</select></div>`;
-    const input = (name, label, type) => `<div class="formgroup"><label for="trash-${name}">${label}</label>
-      <input id="trash-${name}" name="${name}" type="${type}" maxlength="120" value="${esc(chosen(name))}"></div>`;
-    html = `<form class="adm-filters" data-trash-filter="${scope}" role="search">
-      ${input('q', 'ค้นชื่อรายการ', 'search')}${pick('type', 'ประเภท', data.types.map((item) => [item.value, item.label]), 'ทุกประเภท')}
-      ${scope === 'team' ? pick('by', 'ผู้ลบ', data.people.map((item) => [item.id, item.display_name]), 'ทุกคน') : ''}
-      ${input('from', 'ลบตั้งแต่วันที่', 'date')}${input('to', 'ถึงวันที่', 'date')}
-      <button type="submit" class="btn secondary">ค้นหา</button></form>
-      ${scope === 'mine' ? `<p class="field-hint">กู้คืนเองได้ภายใน ${data.days} วันนับจากวันที่ลบ</p>` : ''}` +
-      panel(`${data.total} รายการ`, data.items.map(trashRowView).join('') || empty('ไม่มีรายการในถังขยะ'), '', 'document');
+    html = trashContentHtml(await request('/api/trash?' + trashQuery(params, scope)), params, scope);
   } catch (error) {
     html = `<p role="alert">${esc(error.message)}</p>${action('render', 'ลองอีกครั้ง')}`;
   }

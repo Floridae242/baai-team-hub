@@ -1,5 +1,5 @@
 // The overview page.
-const canWriteProposals = (user) => user.team_slug === 'baai' || user.can_propose;
+const canWriteProposals = (user) => user.team_open || user.can_propose;
 
 function overview() {
   const latest = [...state.periods].filter((p) => p.update_id)
@@ -69,4 +69,26 @@ function customHome({ order, hidden: away }, blocks) {
   const parts = { ...blocks, recent: welcome.slice(recentAt) };
   return welcome.slice(0, recentAt) + order.filter((key) => !away.includes(key))
     .map((key) => `<div class="home-block home-${key}">${parts[key]}</div>`).join('');
+}
+
+// Drawn by React (web/overview); `overview` above is the old screen. The recent posts and metrics are filled in after.
+const overviewView = (params) => statePageView('overview', 'ภาพรวมทีม', overview, params);
+statePages.overview = {
+  label: 'ภาพรวมทีม',
+  mount: (element, params, onError) => reactPages.mountOverview(element, {
+    state: {
+      user: { id: state.user.id, role: state.user.role, team_slug: state.user.team_slug, team_open: state.user.team_open, can_propose: state.user.can_propose },
+      periods: state.periods, demands: state.demands, proposals: state.proposals, recent_topics: state.recent_topics,
+      members: state.members, requests: state.requests,
+    },
+    layout: homeLayout(), showWelcome: !tourPref().welcomed, firstTasks: firstTaskChoices(), todayLabel: dateLabel(new Date()), next: nextWorkItems(),
+    helpBanner: { incoming: helpIncoming().length, answers: helpAnswers().length },
+  }, onError),
+};
+
+function loadOverviewParts(sequence) {
+  void loadExtra('/api/knowledge', 'knowledge-recent', recentKnowledge, sequence);
+  if (document.getElementById('knowledge-metrics')) {
+    void loadExtra('/api/knowledge/metrics', 'knowledge-metrics', knowledgeMetrics, sequence);
+  }
 }

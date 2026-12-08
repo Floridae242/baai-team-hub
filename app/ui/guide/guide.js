@@ -13,12 +13,17 @@ const startButton = (id, title, kind = 'secondary') =>
   `<button type="button" class="btn ${kind}" data-tour="start" data-id="${id}">${esc(title)}</button>`;
 
 // Only tasks this person can actually do right now.
-function firstTasks() {
+function firstTaskChoices() {
   const choices = [['find', 'ค้นบทเรียน']];
   if (state.periods.some((item) => item.can_edit && !item.waived)) choices.push(['ctc', 'อัปเดตไซต์']);
   choices.push(['start', 'จัดโปรไฟล์']);
   if (isAdmin()) choices.unshift(['team', 'เริ่มดูแลทีม']);
   if (isLead()) choices.push(['assign', 'มอบหมายงาน']);
+  return choices;
+}
+
+function firstTasks() {
+  const choices = firstTaskChoices();
   return `<div class="row-actions" id="first-tasks">${choices.map(([id, title], index) => startButton(id, title, index ? 'secondary' : 'primary')).join('')}</div>`;
 }
 

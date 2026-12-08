@@ -34,3 +34,10 @@ function ndp(params) {
     panel('ข้อเสนอทั้งหมด', proposalBoard(listing)) +
     workKnowledge('ndp');
 }
+
+// Drawn by React (web/ndp); `ndp` above is the old screen.
+const ndpView = (params) => statePageView('ndp', 'ข้อเสนอ NDP', ndp, params);
+statePages.ndp = {
+  label: 'ข้อเสนอ NDP',
+  mount: (element, params, onError) => reactPages.mountNdp(element, { state, query: params.toString() }, onError),
+};

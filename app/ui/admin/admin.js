@@ -43,8 +43,15 @@ function adminPage(params) {
 async function admLoad(view, params, sequence) {
   const loaders = { home: admHome, logs: admLogs, audit: admAudit, system: admSystem, team: admTeam, denied: async () => empty('หน้านี้เปิดได้เฉพาะผู้ดูแล') };
   try {
+    const here = () => sequence === admSequence && document.getElementById('admin-content');
+    if (reactSection('admin') && admReactKind(view)) {
+      const part = await admPart(view, params);
+      const target = here();
+      if (!target) return;
+      if (await admDraw(target, part, params, sequence)) return;
+    }
     const html = await (loaders[view] ?? admList)(params, view);
-    const target = sequence === admSequence && document.getElementById('admin-content');
+    const target = here();
     if (!target) return;
     target.innerHTML = html;
     if (view === 'logs') showLogs();
@@ -52,6 +59,36 @@ async function admLoad(view, params, sequence) {
   } catch (error) {
     const target = sequence === admSequence && document.getElementById('admin-content');
     if (target) target.innerHTML = `<p role="alert">${esc(error.message)}</p>${action('render', 'ลองอีกครั้ง')}`;
+  }
+}
+
+// Drawn by React (web/admin): home, the module lists, the audit trail and the system status. The team page and the logs
+// stay the shell's. `adminPage` above is the old screen, and every function below that returns html is its fallback.
+const admReactKind = (view) => ['home', 'audit', 'system'].includes(view) || Boolean(admViews[view]) && !['team', 'logs'].includes(view);
+const admReactCopy = () => ({
+  views: admVisibleViews(), viewTitles: admViews, rowActions: admRowActions, exportable: admExportable,
+});
+
+async function admPart(view, params) {
+  if (view === 'home') return { kind: 'home', ...(await admHomeData(params)) };
+  if (view === 'audit') return { kind: 'audit', data: await admAuditData(params) };
+  if (view === 'system') return { kind: 'system', data: await request('/api/admin/status') };
+  return { kind: 'list', view, data: await admListData(params, view), result: admResult?.view === view ? admResult : null };
+}
+
+async function admDraw(target, part, params, sequence) {
+  try {
+    await loadReactPages();
+    if (sequence !== admSequence) return true;
+    target.innerHTML = '<div id="react-admin"></div>';
+    sectionUnmounts.set('admin', reactPages.mountAdmin(target.firstElementChild, {
+      copy: admReactCopy(), isAdmin: isAdminRole(), hasActiveSite: state.sites.some((site) => site.active), query: params.toString(), part,
+    }, (error) => setTimeout(() => useOldSection('admin', 'Admin Center', error))));
+    restoreFocus();
+    return true;
+  } catch (error) {
+    if (sequence === admSequence) setTimeout(() => useOldSection('admin', 'Admin Center', error));
+    return true;
   }
 }
 
@@ -65,10 +102,16 @@ const admSearchBox = (value) => `<form class="adm-search" data-adm-form="search"
   <div class="adm-search-row"><input id="adm-q" name="search" type="search" maxlength="120" value="${esc(value)}" required>
   <button type="submit" class="btn primary">ค้นหา</button></div></form>`;
 
-async function admHome(params) {
+async function admHomeData(params) {
   const search = params.get('search') || '';
   const [data, results] = await Promise.all([request('/api/admin/overview'),
     search ? request('/api/admin/search?' + new URLSearchParams({ q: search })) : null]);
+  return { data, results };
+}
+
+async function admHome(params) {
+  const search = params.get('search') || '';
+  const { data, results } = await admHomeData(params);
   const cards = data.cards.map((card) => `<a class="adm-card" href="${esc(admLink(card.section, { filter: card.filter }))}" data-card="${card.key}">
     <strong class="adm-count">${card.count}</strong><span>${esc(card.label)}</span><span class="adm-go">เปิดรายการเพื่อจัดการ</span></a>`).join('');
   const found = results ? panel(`ผลค้นหา “${results.q}”`, results.groups.map((group) => `<div class="section-body"><h3>${esc(group.label)} (${group.total})</h3>
@@ -116,12 +159,17 @@ function admRow(row, bulk) {
     ${row.trash ? trashButton(...row.trash.split(':')) : ''}</div></article>`;
 }
 
-async function admList(params, view) {
-  if (!admViews[view]) return empty('ไม่พบหน้านี้');
+async function admListData(params, view) {
   const query = new URLSearchParams(params);
   query.delete('view');
   query.set('section', view);
   admData = { view, ...await request('/api/admin/list?' + query) };
+  return admData;
+}
+
+async function admList(params, view) {
+  if (!admViews[view]) return empty('ไม่พบหน้านี้');
+  await admListData(params, view);
   const filters = admData.filters.map((filter) => `<div class="formgroup"><label for="adm-f-${filter.key}">${esc(filter.label)}</label>
     <select id="adm-f-${filter.key}" data-filter="${filter.key}">${options(filter.options.map((item) => [item.value, item.label]), params.get(filter.key) || '', 'ทั้งหมด')}</select></div>`).join('');
   const bulk = admData.bulk.length ? `<div class="adm-bulk row-actions"><span class="field-hint">ทำกับรายการที่ติ๊กเลือก:</span>
@@ -136,12 +184,16 @@ async function admList(params, view) {
       `<div class="row-actions">${admHead[view]?.() ?? ''}${exportButton}</div>`, admViews[view][1]);
 }
 
-async function admAudit(params) {
+async function admAuditData(params) {
   const query = new URLSearchParams(params);
-  const inLogs = params.get('view') === 'logs';
   query.delete('view');
   query.delete('tab');
-  const data = await request('/api/admin/audit?' + query);
+  return request('/api/admin/audit?' + query);
+}
+
+async function admAudit(params) {
+  const inLogs = params.get('view') === 'logs';
+  const data = await admAuditData(params);
   const pick = (key, label, list) => `<div class="formgroup"><label for="adm-a-${key}">${label}</label><select id="adm-a-${key}" data-filter="${key}">
     <option value="">ทั้งหมด</option>${list.map(([value, text]) => `<option value="${esc(value)}"${params.get(key) === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
   const date = (key, label) => `<div class="formgroup"><label for="adm-a-${key}">${label}</label>

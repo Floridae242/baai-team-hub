@@ -109,3 +109,18 @@ app.addEventListener('change', (event) => {
   pendingFocus = `[data-cal-who][value="${CSS.escape(event.target.value)}"]`;
   location.hash = link('calendar', params);
 });
+
+// Drawn by React (web/members); `directory` above is the old screen.
+const loadMembers = (sequence) => loadReactSection({
+  name: 'members', label: 'รายชื่อสมาชิก', url: '/api/directory', element: 'member-content', sequence,
+  legacy: directory, loading: 'กำลังโหลดรายชื่อ…',
+  mount: (element, data, onError) => reactPages.mountMembers(element, { data, personHref }, onError),
+}).then(() => applySearch());
+
+// Drawn by React (web/notifications); `noticeContent` above is the old screen.
+const loadNotices = (sequence) => loadReactSection({
+  name: 'notifications', label: 'การแจ้งเตือน', url: '/api/notifications', element: 'notice-content', sequence,
+  legacy: noticeContent, loading: 'กำลังโหลดการแจ้งเตือน…',
+  taken: (data) => { notices = data; },
+  mount: (element, data, onError) => reactPages.mountNotices(element, { data, href: noticeHref, time: timeLabel }, onError),
+});

@@ -11,7 +11,7 @@
 | 2 | Azure: ที่รัน container (App Service หรือ Container Apps), registry, PostgreSQL 18, secret store และสิทธิ์ผู้ดำเนินการ | IT / DevSecOps |
 | 3 | Entra app registration แบบ single tenant: tenant ID, client ID, client secret, Web redirect `https://<hostname>/auth/callback`, กลุ่มที่ assign และ Conditional Access | IT |
 | 4 | คีย์ ZG SAP Sync Hub ที่ออกใหม่ scope `employee:basic` | เจ้าของข้อมูล SAP |
-| 5 | ยืนยันที่อยู่ SAP Sync Hub ของ UAT ตอนนี้เขียนคงที่ใน `worker/core/hub.js` เป็น `https://zgsapsynchub-ffemahc2b4hha5de.southeastasia-01.azurewebsites.net` ถ้า UAT ใช้ที่อื่นต้องแก้โค้ดและ build ใหม่ | เจ้าของ SAP Sync Hub |
+| 5 | ยืนยันที่อยู่ SAP Sync Hub ของ UAT ค่าเริ่มต้นคือ hub ของ production; ถ้า UAT ใช้ที่อื่น ตั้ง `ZG_HUB_ORIGIN` (https origin เท่านั้น) ตัวตรวจ `scripts/verify-production.mjs` อ่านค่าเดียวกัน | เจ้าของ SAP Sync Hub |
 | 6 | รหัสบัญชีผู้ดูแลคนแรก รายชื่อสมาชิกนำร่องพร้อมบทบาท และบัญชีผู้ทดสอบที่ครบทั้งผู้ดูแล หัวหน้าทีม และสมาชิก | Team Lead |
 | 7 | ช่องทางรับแจ้งปัญหา (`BAAI_SUPPORT_CONTACT`) | Team Lead |
 | 8 | นโยบายสแกนมัลแวร์และการเก็บไฟล์ ก่อนเปิด `BAAI_FILE_UPLOADS=on` | IT Security |
@@ -42,7 +42,7 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 1. สร้างฐาน**ใหม่ที่ว่าง** แยกจากฐานทดลองทุกฐาน และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)
 2. ตั้งตัวแปรตาม `deploy.env.example` ของสภาพแวดล้อมนั้น
 3. รัน migration จาก image รุ่นเดียวกันด้วยบัญชี `baai_migrator`:
-   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
+   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql, 008_team_policy.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
    รันซ้ำขึ้น `Database is up to date` ถ้าฐานมีบัญชีทดลอง (`demo-…`) คำสั่งจะหยุดด้วย `This database holds demo data`
 4. เปิด image เดียวกันเป็นแอปด้วยบัญชี `baai_app` แล้วตรวจ `GET /api/health`
 5. จากเครื่องที่เข้าถึง UAT ได้ รัน `npm run verify:production` โดยกำหนด `BAAI_PUBLIC_ORIGIN`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`

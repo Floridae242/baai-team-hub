@@ -35,7 +35,7 @@ function ctc(params) {
     </article>`;
   };
   const knowledgeSite = selected || state.sites.find((site) => site.id === detail?.site_id);
-  const canAddSite = state.user.team_slug === 'baai' || isManager();
+  const canAddSite = state.user.team_open || isManager();
   return heading('อัปเดตไซต์ CTC', 'ดูแลไซต์ลูกค้าเดิม และส่งต่อวิธีแก้ปัญหาหรือบทเรียนที่ทีมใช้ซ้ำได้',
     canAddSite ? action('site', 'เพิ่มไซต์', '', 'primary') : '', 'ctc', 'ctc') +
     (canAddSite ? '' : '<p class="work-permission sub">หากต้องการเพิ่มไซต์ใหม่ ให้ติดต่อผู้ดูแลทีม</p>') +
@@ -86,3 +86,10 @@ function periodDetail(item) {
     <div data-evidence="ctc:${esc(item.id)}"></div>
   </div>`;
 }
+
+// Drawn by React (web/ctc); `ctc` above is the old screen.
+const ctcView = (params) => statePageView('ctc', 'อัปเดตไซต์ CTC', ctc, params);
+statePages.ctc = {
+  label: 'อัปเดตไซต์ CTC',
+  mount: (element, params, onError) => reactPages.mountCtc(element, { state, query: params.toString() }, onError),
+};

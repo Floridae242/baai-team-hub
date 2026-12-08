@@ -17,6 +17,7 @@ const calendarView = (params) => reactCalendar() ?
 function leaveReactPage() {
   unmountReact?.();
   unmountReact = undefined;
+  leaveReactSections();
 }
 
 function useOldCalendar(error) {

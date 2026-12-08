@@ -73,3 +73,15 @@ function resultTable(results) {
       <td>${row.level === null ? pill('ยังไม่ประเมิน', 'gray', 'status-pending') : pill('ระดับ ' + row.level, 'green') + ' ' + esc(rubric[row.level])}</td>
       <td class="evidence">${esc(row.evidence || '–')}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
+
+// Drawn by React (web/skills); `skills` above is the old screen.
+const skillsView = (params) => statePageView('skills', 'ทักษะ', skills, params);
+statePages.skills = {
+  label: 'ทักษะ',
+  mount: (element, params, onError) => reactPages.mountSkills(element, { state, query: params.toString() }, onError),
+};
+
+function loadSkillResults(params, sequence) {
+  if (!document.getElementById('skill-results')) return;
+  void loadExtra('/api/skills/' + encodeURIComponent(params.get('id')), 'skill-results', (value) => resultTable(value.results), sequence);
+}
