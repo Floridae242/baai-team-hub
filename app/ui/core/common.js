@@ -18,25 +18,33 @@ const savedMascot = () => `<picture>
   <source type="image/apng" media="(prefers-reduced-motion: no-preference)" srcset="/assets/baai/pixel/animations/bee-success.apng">
   ${mascot('success', true)}</picture>`;
 
+// Order is the menu order. The first `primaryPages` stay in the phone's bottom bar; the rest open from "เพิ่มเติม".
+// Every page keeps its id and address; `navGroups` only decides which heading it sits under.
 const pages = [
   ['overview', 'dashboard', 'ภาพรวม'],
   ['knowledge', 'document', 'คลังความรู้'],
   ['aar', 'reporting-period', 'AAR'],
   ['my-knowledge', 'profile', 'รายการของฉัน'],
-  ['community', 'discussion', 'ชุมชน'],
-  ['calendar', 'reporting-period', 'ปฏิทินงาน'],
   ['ctc', 'site', 'อัปเดตไซต์ CTC'],
   ['ndp', 'idea', 'ข้อเสนอ NDP'],
+  ['calendar', 'reporting-period', 'ปฏิทินงาน'],
+  ['community', 'discussion', 'ชุมชน'],
   ['skills', 'skill-demand', 'ทักษะที่ทีมต้องการ'],
   ['learning', 'team', 'การแชร์และการเรียนรู้'],
   ['help', 'team', 'หาคนช่วย'],
   ['leaderboard', 'status-success', 'อันดับการแบ่งปัน'],
-  ['trash', 'document', 'ถังขยะ'],
   ['profile', 'profile', 'โปรไฟล์ของฉัน'],
   ['guide', 'info', 'วิธีใช้'],
+  ['trash', 'document', 'ถังขยะ'],
 ];
+const navGroups = {
+  knowledge: 'ความรู้และบทเรียน', aar: 'ความรู้และบทเรียน', 'my-knowledge': 'ความรู้และบทเรียน',
+  ctc: 'งานกับลูกค้า', ndp: 'งานกับลูกค้า', calendar: 'งานกับลูกค้า',
+  community: 'ทีมและทักษะ', skills: 'ทีมและทักษะ', learning: 'ทีมและทักษะ', help: 'ทีมและทักษะ', leaderboard: 'ทีมและทักษะ',
+  profile: 'ของฉันและระบบ', guide: 'ของฉันและระบบ', trash: 'ของฉันและระบบ',
+};
 // Reached from a button rather than the menu.
-const quietPages = [['notifications', 'status-pending', 'การแจ้งเตือน'], ['members', 'team', 'สมาชิกและพอร์ต'], ['report', 'info', 'แจ้งปัญหา'], ['admin', 'dashboard', 'Admin Center']];
+const quietPages = [['notifications', 'status-pending', 'การแจ้งเตือน'], ['members', 'team', 'สมาชิกและพอร์ต'], ['report', 'info', 'แจ้งปัญหา'], ['admin', 'dashboard', 'Admin Center'], ['aar-round', 'reporting-period', 'รอบ AAR']];
 const allPages = [...pages, ...quietPages];
 const labels = {
   reports: { submitted: ['ส่งแล้ว', 'green'], pending: ['ยังไม่ส่ง', 'orange'], overdue: ['เลยกำหนด', 'red'], waived: ['ยกเว้น', 'blue'] },

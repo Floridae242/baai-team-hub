@@ -35,6 +35,7 @@ document.addEventListener('click', (event) => {
   }
   else if (name === 'post-like') void toggleReaction(button, 'like');
   else if (name === 'post-bookmark') void toggleReaction(button, 'bookmark');
+  else if (name === 'post-applied') void toggleReaction(button, 'applied');
   else if (name === 'post-share') void sharePost(button);
   else if (name === 'trash') void trashDialog(id);
   else if (name === 'trash-restore') void restoreFromTrash(button);

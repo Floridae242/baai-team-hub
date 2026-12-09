@@ -16,11 +16,13 @@ const trashTypes: Record<string, any> = {
   topic: { label: 'หัวข้อชุมชน', table: 'community_topics', title: 't.title', creator: 't.author_id', own: true },
   reply: { label: 'คำตอบชุมชน', table: 'community_replies', title: 'left(t.body,80)', creator: 't.author_id' },
   card: { label: 'การ์ดผลงาน', table: 'portfolio_cards', title: 't.title', creator: 't.user_id', own: true },
+  aar_round: { label: 'รอบ AAR', table: 'aar_rounds', title: 't.title', creator: 't.owner_id', own: true },
+  aar_card: { label: 'การ์ด AAR', table: 'aar_cards', title: 'left(t.body,80)', creator: 't.author_id', own: true },
   attachment: { label: 'ไฟล์หรือลิงก์แนบ', table: 'attachments', creator: 't.created_by',
     title: "COALESCE(NULLIF(t.label,''),(SELECT f.name FROM files f WHERE f.team_id=t.team_id AND f.id=t.file_id),t.url,'รายการแนบ')" },
 };
 const topicTypes: Record<string, any> = { site: 'site', ndp: 'proposal', skill: 'skill' };
-const attachedTypes: Record<string, any> = { card: 'card', knowledge: 'knowledge', ctc: 'period', ndp: 'proposal', entry: 'entry', comment: 'comment', demand: 'skill' };
+const attachedTypes: Record<string, any> = { card: 'card', knowledge: 'knowledge', ctc: 'period', ndp: 'proposal', entry: 'entry', comment: 'comment', demand: 'skill', aar: 'aar_card' };
 
 function trashType(value: unknown) {
   const name = textField(value, 'ประเภท', 30);
@@ -43,6 +45,7 @@ function trashParent(type: any, row: Row): [string, string] | null {
   if (type === 'comment') return row.parent_id ? ['comment', row.parent_id] : [topicTypes[row.topic_kind], row.topic_id];
   if (type === 'knowledge_comment') return ['knowledge', row.post_id];
   if (type === 'reply') return ['topic', row.topic_id];
+  if (type === 'aar_card') return ['aar_round', row.round_id];
   if (type === 'attachment') return [attachedTypes[row.target_kind], row.target_id];
   return null;
 }
@@ -63,6 +66,11 @@ async function trashedAncestor(db: Transaction, user: Actor, type: any, row: Row
 // Whether this person may see the item at all, deleted or not. Private drafts and restricted portfolios stay private.
 async function trashVisible(db: Transaction, user: Actor, type: any, row: Row): Promise<boolean> {
   const own = row.creator_id === user.id;
+  // A round and its cards are for the people taking part, deleted or not.
+  if (type === 'aar_round' || type === 'aar_card') {
+    return Boolean(await first(db, 'SELECT 1 FROM aar_participants WHERE team_id=? AND round_id=? AND user_id=?',
+      user.team_id, type === 'aar_round' ? row.id : row.round_id, user.id));
+  }
   if (type === 'knowledge') return own || row.status === 'published' || (row.status === 'archived' && isManager(user));
   if (type === 'knowledge_comment') {
     const post = await trashRow(db, user, 'knowledge', row.post_id);
@@ -141,6 +149,11 @@ async function trashImpact(db: Transaction, user: Actor, type: any, row: Row) {
     await addBy('topic_id', 'คำตอบนี้ถูกเลือกเป็นคำตอบที่ช่วยได้', 'ครั้ง', 'community_solutions WHERE team_id=? AND reply_id=?', team, id);
   } else if (type === 'card') {
     await files('card');
+  } else if (type === 'aar_round') {
+    await add('การ์ด', 'ใบ', 'aar_cards WHERE team_id=? AND round_id=?', team, id);
+    if (row.post_id) lines.push('บทสรุปในคลังความรู้ยังอยู่ตามเดิม');
+  } else if (type === 'aar_card') {
+    await files('aar');
   } else if (type === 'attachment') {
     if (row.kind === 'file') {
       const others = await countOf(db, `SELECT (SELECT count(*) FROM attachments_all WHERE team_id=? AND file_id=? AND id<>?)
@@ -162,7 +175,7 @@ const markDeleted = (tx: Transaction, user: Actor, now: string, type: any, id: s
 
 // Managers read the history, so names of drafts, portfolio cards and what hangs on them never go into it.
 async function historyTitle(db: Transaction, user: Actor, type: any, row: Row): Promise<string | undefined> {
-  if (type === 'card') return undefined;
+  if (type === 'card' || type === 'aar_round' || type === 'aar_card') return undefined;
   if (type === 'knowledge') return row.status === 'draft' ? undefined : row.trash_title;
   if (type === 'attachment') {
     const [targetType, targetId] = trashParent(type, row)!;

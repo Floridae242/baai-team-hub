@@ -42,7 +42,7 @@ image มีเฉพาะ `dist/`, `db/`, `server.mjs`, `scripts/migrate.mjs` 
 1. สร้างฐาน**ใหม่ที่ว่าง** แยกจากฐานทดลองทุกฐาน และบัญชี `baai_migrator`, `baai_app` ตั้งสิทธิ์ตาม [คู่มือปฏิบัติการ](operations.md#เตรียม-staging)
 2. ตั้งตัวแปรตาม `deploy.env.example` ของสภาพแวดล้อมนั้น
 3. รัน migration จาก image รุ่นเดียวกันด้วยบัญชี `baai_migrator`:
-   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql, 008_team_policy.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
+   `node scripts/migrate.mjs` → ครั้งแรกต้องขึ้น `Applied: 001_schema.sql, 002_preferences_files_portfolio.sql, 003_help_and_scores.sql, 004_collaboration.sql, 005_admin_center.sql, 006_trash.sql, 007_logs.sql, 008_team_policy.sql, 009_aar_rounds.sql, 010_applied_reactions.sql` (ฐานที่ติดตั้งรุ่นก่อนไว้แล้วจะขึ้นเฉพาะไฟล์ที่ยังไม่เคยรัน สำรองฐานก่อนอัปเกรด)
    รันซ้ำขึ้น `Database is up to date` ถ้าฐานมีบัญชีทดลอง (`demo-…`) คำสั่งจะหยุดด้วย `This database holds demo data`
    `/api/health` ตอบ 503 จนกว่าฐานจะมี migration ครบตามที่ build นี้ใช้
    หลัง migration ตรวจนโยบายทีม: `SELECT slug, members_may_add FROM teams;` migration 008 เปิดให้เฉพาะทีมที่ slug เป็น `baai` ตอนอัปเกรด ถ้าฐานเดิมเปลี่ยน slug ไว้ก่อนแล้ว ต้องให้ Team Lead ยืนยันก่อนตั้ง `members_may_add=1`

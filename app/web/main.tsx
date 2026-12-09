@@ -23,6 +23,7 @@ import { CommunityPage, type CommunityPageProps } from './community/CommunityPag
 import { HelpPage, type HelpPageProps } from './help/HelpPage';
 import { FinderResults, type FinderProps } from './help/FinderResults';
 import { TrashPage, type TrashPageProps } from './trash/TrashPage';
+import { AarPage, type AarPageProps } from './aar/AarPage';
 import { CtcPage, type CtcPageProps } from './ctc/CtcPage';
 import { NdpPage, type NdpPageProps } from './ndp/NdpPage';
 import { useShellLabels, type ShellLabels } from './shared/shell';
@@ -111,6 +112,13 @@ export function mountNdp(element: Element, props: NdpPageProps, onError: (error:
 export function mountCtc(element: Element, props: CtcPageProps, onError: (error: unknown) => void): () => void {
   const root = createRoot(element, { onCaughtError: () => {} });
   flushSync(() => root.render(<Fallback onError={onError}><CtcPage {...props} /></Fallback>));
+  return () => root.unmount();
+}
+
+/** Shared AAR: my rounds, or one round's board. */
+export function mountAar(element: Element, props: AarPageProps, onError: (error: unknown) => void): () => void {
+  const root = createRoot(element, { onCaughtError: () => {} });
+  flushSync(() => root.render(<Fallback onError={onError}><AarPage {...props} /></Fallback>));
   return () => root.unmount();
 }
 

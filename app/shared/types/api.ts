@@ -105,6 +105,7 @@ export interface WriteRoutes {
   'POST /api/knowledge/:id/comments': { body: CommentBody; result: Created };
   'POST /api/knowledge/:id/like': { body: ReactionBody; result: { enabled: boolean } };
   'POST /api/knowledge/:id/bookmark': { body: ReactionBody; result: { enabled: boolean } };
+  'POST /api/knowledge/:id/applied': { body: ReactionBody; result: { enabled: boolean } };
   'POST /api/community': { body: CommunityTopicBody; result: Created };
   'POST /api/community/:id/reply': { body: CommunityReplyBody; result: Created };
   'POST /api/community/:id/helpful': { body: HelpfulBody; result: Created };

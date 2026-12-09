@@ -35,6 +35,9 @@ function knowledgePost(row: Row, detail: any = false) {
     source: row.source, status: row.status, author_id: row.author_id, author_name: row.author_name,
     created_at: row.created_at, published_at: row.published_at, updated_at: row.updated_at,
   };
+  if (!detail && (row.context || row.contact_name)) {
+    Object.assign(post, { context: row.context, contact_id: row.contact_name ? row.contact_id : null, contact_name: row.contact_name });
+  }
   if (detail) {
     Object.assign(post, {
       body: row.body, context: row.context, links: JSON.parse(row.links),
@@ -106,6 +109,7 @@ async function listKnowledge(db: Transaction, user: Actor, params: URLSearchPara
             json_build_object('id',p.id,'title',p.title,'type',p.type,'summary',p.summary,
               'source',p.source,'status',p.status,'author_id',p.author_id,'author_name',p.author_name,
               'created_at',p.created_at,'published_at',p.published_at,'updated_at',p.updated_at,
+              'context',p.context,'contact_id',CASE WHEN p.contact_name IS NULL THEN NULL ELSE p.contact_id END,'contact_name',p.contact_name,
               'tags',(${knowledgeTags})) AS item
           FROM candidates p ORDER BY position LIMIT ? OFFSET ?
         ) listed) AS posts,
@@ -275,6 +279,8 @@ async function saveKnowledgePost(db: Database, user: Actor, now: string, existin
     if (textField(body.version, 'เวอร์ชันข้อมูล', 64) !== existing.updated_at) conflict();
   }
   const input = knowledgeInput(body, existing);
+  const round = existing ? null : textField(body.aar_round_id, 'รอบ AAR', 100, false);
+  if (round && input.type !== 'aar') fail(400, 'บทสรุปของรอบ AAR ต้องเป็นประเภท AAR');
   // Managers may correct a published post written by someone else; the write re-checks their role.
   const editor = existing && existing.author_id !== user.id ? 'manager' : undefined;
   const id = existingId || crypto.randomUUID();
@@ -285,22 +291,28 @@ async function saveKnowledgePost(db: Database, user: Actor, now: string, existin
   const fields = [input.contact, input.type, input.title, input.summary, input.content, input.source,
     input.context, input.businessIdea, input.status, publishedAt, when, mutationId];
   const contact = [input.contact, team, input.contact];
-  const save = existing
-    ? db.prepare(`UPDATE knowledge_posts
+  const action = publishedAt && !existing?.published_at ? 'knowledge.publish' : existing ? 'knowledge.edit' : 'knowledge.draft';
+  const write = (handle: Transaction) => [existing
+    ? handle.prepare(`UPDATE knowledge_posts
         SET contact_id=?,type=?,title=?,summary=?,body=?,source=?,context=?,business_idea=?,status=?,published_at=?,updated_at=?,mutation_id=?
         WHERE team_id=? AND id=? AND author_id=? AND updated_at=?
           AND status<>'archived' AND ${actorAllowed(editor)} AND ${knowledgeActiveContact}`)
       .bind(...fields, team, id, existing.author_id, existing.updated_at, ...actorBindings(user, editor), ...contact)
-    : db.prepare(`INSERT INTO knowledge_posts
+    : handle.prepare(`INSERT INTO knowledge_posts
         (id,team_id,author_id,created_at,contact_id,type,title,summary,body,source,context,business_idea,status,published_at,updated_at,mutation_id)
         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${actorAllowed()} AND ${knowledgeActiveContact}`)
-      .bind(id, team, user.id, when, ...fields, ...actorBindings(user), ...contact);
-  const action = publishedAt && !existing?.published_at ? 'knowledge.publish' : existing ? 'knowledge.edit' : 'knowledge.draft';
-  const [saved] = await db.batch([
-    save,
-    ...knowledgeRelations(db, user, id, mutation, input),
-    knowledgeAudit(db, user, action, id, when, null, mutation),
-  ]);
+      .bind(id, team, user.id, when, ...fields, ...actorBindings(user), ...contact),
+    ...knowledgeRelations(handle, user, id, mutation, input),
+    knowledgeAudit(handle, user, action, id, when, null, mutation),
+  ];
+  // A round's summary is written and linked in one transaction, so a round never ends up with two posts.
+  const [saved] = round ? [await db.transaction(async (tx) => {
+    await aarClaimSummary(tx, user, round);
+    const results = [];
+    for (const statement of write(tx)) results.push(await statement.run());
+    if (results[0]!.meta.changes) await aarLinkSummary(tx, user, when, round, id);
+    return results[0]!;
+  })] : await db.batch(write(db));
   if (!saved.meta.changes) {
     await requireActor(db, user, editor);
     if (input.contact && !await first(db, 'SELECT 1 FROM memberships WHERE team_id=? AND user_id=? AND active=1', team, input.contact)) {

@@ -1,7 +1,7 @@
 const publishedPost = `EXISTS (
   SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status='published'
 )`;
-const reactionTables: Record<string, string> = { like: 'knowledge_likes', bookmark: 'knowledge_bookmarks' };
+const reactionTables: Record<string, string> = { like: 'knowledge_likes', bookmark: 'knowledge_bookmarks', applied: 'knowledge_applied' };
 const commentLimit = 200;
 
 async function requirePublishedPost(db: Transaction, user: Actor, id: string): Promise<void> {
@@ -14,8 +14,10 @@ async function readKnowledgeSocial(db: Transaction, user: Actor, postId: string)
     first(db, `SELECT
       (SELECT COUNT(*) FROM knowledge_likes WHERE team_id=? AND post_id=?) AS like_count,
       EXISTS (SELECT 1 FROM knowledge_likes WHERE team_id=? AND post_id=? AND user_id=?) AS liked,
-      EXISTS (SELECT 1 FROM knowledge_bookmarks WHERE team_id=? AND post_id=? AND user_id=?) AS bookmarked`,
-    ...post, ...post, user.id, ...post, user.id),
+      EXISTS (SELECT 1 FROM knowledge_bookmarks WHERE team_id=? AND post_id=? AND user_id=?) AS bookmarked,
+      (SELECT COUNT(*) FROM knowledge_applied WHERE team_id=? AND post_id=?) AS applied_count,
+      EXISTS (SELECT 1 FROM knowledge_applied WHERE team_id=? AND post_id=? AND user_id=?) AS applied`,
+    ...post, ...post, user.id, ...post, user.id, ...post, ...post, user.id),
     all(db, `SELECT * FROM (
         SELECT c.id,c.author_id,u.display_name AS author_name,c.body,c.created_at,c.updated_at
         FROM knowledge_comments c JOIN users u ON u.id=c.author_id
@@ -24,13 +26,15 @@ async function readKnowledgeSocial(db: Transaction, user: Actor, postId: string)
   ]);
   return {
     like_count: summary!.like_count, liked: Boolean(summary!.liked),
-    bookmarked: Boolean(summary!.bookmarked), comments,
+    bookmarked: Boolean(summary!.bookmarked), applied_count: summary!.applied_count, applied: Boolean(summary!.applied), comments,
   };
 }
 
 async function setKnowledgeReaction(db: Transaction, user: Actor, now: string, postId: string, kind: string, body: JsonBody & Partial<import('../../shared/types/api.js').ReactionBody>): Promise<{ enabled: boolean }> {
   const enabled = choice(body.enabled, [true, false], 'สถานะ');
   await requirePublishedPost(db, user, postId);
+  // Marking your own lesson as applied says nothing, so it is refused rather than counted.
+  if (kind === 'applied' && await first(db, 'SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND author_id=?', user.team_id, postId, user.id)) forbidden();
   const table = reactionTables[kind];
   if (enabled) {
     await db.prepare(`INSERT INTO ${table}(team_id,post_id,user_id,created_at)

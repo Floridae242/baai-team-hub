@@ -46,6 +46,21 @@
 - ตั้งมอนิเตอร์ให้เรียก `GET /api/health` จาก HTTPS ของสภาพแวดล้อมนั้น และแจ้งผู้ดูแลเมื่อได้รับสถานะนอกกลุ่ม 2xx หรือปลายทางไม่ตอบ ตรวจ Entra, SAP และสิทธิ์สมาชิกด้วยขั้นตอน smoke test แยก
 - ตรวจ error logs โดยเริ่มจากเวลา เส้นทาง รหัส HTTP และรุ่น image เก็บเฉพาะข้อมูลที่จำเป็นต่อการวิเคราะห์ ปิดบังเนื้อหาโพสต์ ข้อมูลพนักงาน โทเคน คุกกี้ และคีย์
 - หากรุ่นใหม่มีปัญหา ให้หยุดเปิดผู้ใช้เพิ่ม ตรวจว่ารุ่นก่อนหน้าใช้กับ schema ปัจจุบันได้ แล้วเปิด image รุ่นเดิม ทดสอบ health, การลงชื่อเข้าใช้, สิทธิ์ และการอ่านเขียนอีกครั้ง การย้อน image ไม่ได้ย้อนฐานข้อมูล
+- ย้อน migration `010_applied_reactions.sql` (เฉพาะเมื่อจำเป็น): image รุ่นก่อนหน้าไม่อ่านตารางใหม่ ย้อนจริงจะ**ลบจำนวน “นำไปใช้แล้ว” ทั้งหมด** สำรองฐานก่อน แล้วรัน `DROP TABLE knowledge_applied; DELETE FROM schema_migrations WHERE version='010_applied_reactions.sql';` ย้อน 010 ก่อน 009 เสมอ
+- ย้อน migration `009_aar_rounds.sql` (เฉพาะเมื่อจำเป็น): ปกติย้อนเฉพาะ image รุ่นก่อนหน้าไม่อ่านตารางใหม่ (ห้ามรันคำสั่ง migrate จาก image เก่ากับฐานนี้ เพราะจะปฏิเสธฐานที่ใหม่กว่า และยังไม่ได้ทดสอบหน้าไฟล์ใน Admin Center ของรุ่นเก่ากับไฟล์ที่แนบบนการ์ด AAR) หากต้องลบจริง **รอบ การ์ด และไฟล์แนบบนการ์ดจะหาย** บทสรุปที่เผยแพร่แล้วยังอยู่ในคลัง สำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน (ซ้อมบน PGlite ในเครื่องแล้ว ยังไม่ได้ซ้อมบน Azure) รายละเอียด: [aar-rounds.md](aar-rounds.md)
+
+  ```sql
+  DROP VIEW aar_cards;
+  DROP VIEW aar_rounds;
+  DELETE FROM attachments_all WHERE target_kind='aar';
+  ALTER TABLE attachments_all DROP CONSTRAINT attachments_target_kind_check;
+  ALTER TABLE attachments_all ADD CONSTRAINT attachments_target_kind_check
+    CHECK (target_kind IN ('card','knowledge','ctc','ndp','entry','comment','demand'));
+  DROP TABLE aar_cards_all;
+  DROP TABLE aar_participants;
+  DROP TABLE aar_rounds_all;
+  DELETE FROM schema_migrations WHERE version='009_aar_rounds.sql';
+  ```
 - ย้อน migration `008_team_policy.sql` (เฉพาะเมื่อจำเป็น): image รุ่นก่อนหน้าไม่อ่านคอลัมน์ `teams.members_may_add` จึงใช้ฐานนี้ได้โดยไม่ต้องย้อน หากต้องย้อนจริง `ALTER TABLE teams DROP COLUMN members_may_add; DELETE FROM schema_migrations WHERE version='008_team_policy.sql';` (นโยบาย “สมาชิกเพิ่มไซต์/ข้อเสนอ NDP ได้” ของทีมจะหายและต้องตั้งใหม่)
 - ย้อน migration `007_logs.sql` (เฉพาะเมื่อจำเป็น): ปกติย้อนเฉพาะ image รุ่นก่อนหน้าใช้ฐานที่มีตารางใหม่ได้ การลบตารางจะ**ลบบันทึกผู้ดูแล ประวัติการแก้บันทึก และเหตุการณ์ทางเทคนิคทั้งหมด** สำรองฐานและให้เจ้าของข้อมูลอนุมัติก่อน หยุดแอปแล้วรันคำสั่งด้านล่าง จะย้อน `006` ต้องย้อน `007` ก่อน (ซ้อมบน PGlite ในเครื่องแล้ว 4 ธ.ค. 2569 ยังไม่ได้ซ้อมบน Azure) รายละเอียดเหตุการณ์: [admin-logs.md](admin-logs.md)
 

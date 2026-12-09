@@ -21,9 +21,19 @@ const knowledgeGuidance = {
     title: 'เช่น บทเรียนจากการส่งแดชบอร์ดยอดขาย',
     summary: 'สรุปว่าเกิดอะไรขึ้นและบทเรียนที่นำไปใช้ต่อได้ เช่น ตรวจนิยามยอดขายกับไซต์ก่อนทำรายงาน',
     tags: 'เช่น Power BI, DAX',
-    body: 'เล่าเป้าหมาย ผลที่เกิดขึ้นจริง สิ่งที่ทำได้ดี และสิ่งที่ควรปรับ ปิดท้ายด้วย “สิ่งที่ควรทำครั้งหน้า” เช่น นัดตรวจนิยามยอดขายก่อนสร้างแดชบอร์ด',
+    body: 'เล่าเป้าหมาย ผลที่เกิดขึ้นจริง สิ่งที่ทำได้ดี และสิ่งที่ควรปรับ ปิดท้ายด้วย “สิ่งที่ควรทำครั้งหน้า” เช่น นัดตรวจนิยามยอดขายก่อนสร้างแดชบอร์ด · ขึ้นบรรทัดด้วย “- ” เป็นรายการ “## ” เป็นหัวข้อย่อย และครอบด้วย ** เพื่อเน้น',
   },
 };
+// The first question each type answers. A team's own template (team settings) wins over these; the "X:" lines match
+// the headings the reading page lifts, and a line left empty is dropped when the post is saved.
+const knowledgeStarters = {
+  insight: ['เจออะไร', 'ลองทำอะไร', 'นำไปใช้ต่อได้อย่างไร', 'ข้อควรระวัง'],
+  research: ['ค้นเรื่องอะไร', 'พบอะไร', 'ข้อจำกัด', 'นำไปใช้ต่อได้อย่างไร'],
+  poc: ['ทดลองอะไร', 'ผลเป็นอย่างไร', 'ใช้ได้ภายใต้เงื่อนไขไหน', 'นำไปใช้ต่อได้อย่างไร', 'ข้อควรระวัง'],
+  aar: ['เกิดอะไรจริง', 'ทำได้ดีเพราะอะไร', 'ควรปรับอะไร', 'ข้อควรระวัง', 'สิ่งที่ควรทำครั้งหน้า'],
+};
+const knowledgeStarterText = (type) => (knowledgeStarters[type] || []).map((line) => line + ': ').join('\n\n');
+const knowledgeStarterValues = () => Object.keys(knowledgeStarters).map(knowledgeStarterText);
 const knowledgeTagHint = 'คั่นแท็กด้วยจุลภาค สูงสุด 8 แท็ก';
 
 function knowledgeEditor(post = {}, defaultType = 'insight') {
@@ -42,12 +52,12 @@ function knowledgeEditor(post = {}, defaultType = 'insight') {
     editorField('contact_id', 'ผู้ติดต่อที่แนะนำ', post.contact_id, { choices: contacts, required: false, placeholder: 'ใช้ชื่อผู้แชร์' }) +
     editorField('business_idea', 'ไอเดียต่อยอดเชิงธุรกิจ', post.business_idea, { type: 'textarea', max: 500, required: false });
   const fields = hidden('version', post.updated_at) +
-    editorField('title', 'ชื่อเรื่อง', post.title, { max: 150, hint: guide.title }) +
     editorField('type', 'ประเภท', type, { choices: knowledgeTypeOptions }) +
-    editorField('summary', 'สรุปสั้น', post.summary, { type: 'textarea', max: 500, hint: guide.summary }) +
-    editorField('tags', 'แท็ก', post.tags?.join(', '), { max: 414, hint: knowledgeTagHint + ' ' + guide.tags + teamTagHint() }) +
+    editorField('title', 'ชื่อเรื่อง', post.title, { max: 150, hint: guide.title }) +
     '<div class="knowledge-editor-poc" data-poc-guide' + (type === 'poc' ? '' : ' hidden') + '></div>' +
     editorField('body', 'เนื้อหา', post.body, { type: 'textarea', max: 7000, hint: guide.body }) +
+    editorField('summary', 'สรุปสั้น', post.summary, { type: 'textarea', max: 500, hint: guide.summary }) +
+    editorField('tags', 'แท็ก', post.tags?.join(', '), { max: 414, hint: knowledgeTagHint + ' ' + guide.tags + teamTagHint() }) +
     `<details class="optional"${post.id && (post.source || post.context || post.links?.length || post.contact_id || post.business_idea) ? ' open' : ''}>
       <summary>ข้อมูลเพิ่มเติม (ไม่บังคับ)</summary><div>${extra}</div></details>`;
   const editingPublished = post.status === 'published';
@@ -87,9 +97,19 @@ function syncKnowledgeGuidance(form) {
   poc.hidden = type !== 'poc';
 }
 
+// Starter lines the author left empty ("ข้อควรระวัง:" alone) would read as stray text, so they are not saved.
+function withoutEmptyStarters(copy) {
+  const names = new Set(Object.values(knowledgeStarters).flat());
+  return copy.split(/\n\s*\n/u).filter((part) => {
+    const line = part.trim().replace(/[:：]$/u, '');
+    return !(names.has(line) && /[:：]\s*$/u.test(part.trim()));
+  }).join('\n\n');
+}
+
 function knowledgeWriteBody(body, status) {
   return {
     ...body,
+    body: withoutEmptyStarters(body.body),
     status,
     tags: body.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
     links: body.links.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
@@ -181,7 +201,9 @@ function knowledgePreview(form, body) {
   const preview = form.querySelector('#knowledge-editor-preview');
   const section = (title, copy) => copy.trim()
     ? `<section><h4>${esc(title)}</h4><p class="knowledge-preview-copy">${esc(copy.trim())}</p></section>` : '';
-  preview.innerHTML = `<h3 id="knowledge-preview-heading" tabindex="-1">ตัวอย่างโพสต์</h3>
+  const audience = body.type !== 'aar' ? '' :
+    `<p class="field-hint">ใครเห็น: เมื่อเผยแพร่ สมาชิกที่ใช้งานอยู่ในทีมทุกคนเห็นเนื้อหานี้ ฉบับร่างเห็นเฉพาะคุณ ส่วนการ์ดและไฟล์บนกระดานรอบ AAR ยังเห็นเฉพาะผู้ร่วมรอบ</p>`;
+  preview.innerHTML = `<h3 id="knowledge-preview-heading" tabindex="-1">ตัวอย่างโพสต์</h3>${audience}
     <article class="knowledge-preview-card">
       <div class="knowledge-card-labels">${pill(knowledgeTypes[body.type][0])}${body.source ? pill(body.source.toUpperCase()) : ''}</div>
       <h4 class="knowledge-preview-title">${esc(body.title.trim())}</h4>
@@ -190,7 +212,7 @@ function knowledgePreview(form, body) {
       <dl class="knowledge-preview-meta"><div><dt>ผู้แชร์</dt><dd>${esc(author)}</dd></div>
         <div><dt>ผู้ติดต่อที่แนะนำ</dt><dd>${esc(contact)}</dd></div></dl>
       ${section('บริบทโครงการหรือรหัสไซต์', body.context)}
-      ${section('เนื้อหา', body.body)}
+      ${body.type === 'aar' && body.body.trim() ? `<section><h4>เนื้อหา</h4>${richText(body.body.trim())}</section>` : section('เนื้อหา', body.body)}
       ${section('ไอเดียต่อยอดเชิงธุรกิจ', body.business_idea)}
       ${body.links.length ? `<section><h4>ลิงก์ต้นฉบับ</h4><ul>${body.links.map((url) => `<li>${esc(url)}</li>`).join('')}</ul></section>` : ''}
     </article>`;

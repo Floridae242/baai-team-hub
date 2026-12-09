@@ -3,15 +3,28 @@ let shownPost;
 const postApi = (id, operation) => `/api/knowledge/${encodeURIComponent(id)}/${operation}`;
 const likeLabel = (count) => `ถูกใจ ${count}`;
 const bookmarkLabel = (saved) => saved ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่าน';
+const appliedLabel = (count) => `นำไปใช้แล้ว ${count}`;
+const reactionLabels = {
+  like: (post) => likeLabel(post.like_count),
+  bookmark: (post) => bookmarkLabel(post.bookmarked),
+  applied: (post) => appliedLabel(post.applied_count),
+};
+const reactionState = { like: 'liked', bookmark: 'bookmarked', applied: 'applied' };
 
 const toggleButton = (name, pressed, symbol, label, id) =>
   `<button type="button" class="btn secondary" data-action="${name}" data-id="${esc(id)}" aria-pressed="${pressed}">
     ${icon(symbol)}<span>${esc(label)}</span></button>`;
 
+// The author sees how many colleagues used the lesson, but cannot mark their own post.
+const appliedControl = (post) => post.author_id === state.user.id
+  ? `<span class="sub knowledge-applied-count">${esc(appliedLabel(post.applied_count))}</span>`
+  : toggleButton('post-applied', post.applied, 'status-success', appliedLabel(post.applied_count), post.id);
+
 function knowledgeReactions(post) {
   if (post.status !== 'published') return '';
   return `<div class="row-actions knowledge-reactions">
     ${toggleButton('post-like', post.liked, 'idea', likeLabel(post.like_count), post.id)}
+    ${appliedControl(post)}
     ${toggleButton('post-bookmark', post.bookmarked, 'document', bookmarkLabel(post.bookmarked), post.id)}
     <button type="button" class="btn secondary" data-action="post-share" data-id="${esc(post.id)}">
       ${icon('external-link')}คัดลอกลิงก์</button>
@@ -49,6 +62,8 @@ function knowledgeComments(post) {
   </section>`;
 }
 
+const counted = (label, enabled) => Number(label.match(/\d+/)?.[0] ?? 0) + (enabled ? 1 : -1);
+
 // Easy to undo, so the button changes at once and goes back if the save is refused.
 async function toggleReaction(button, operation) {
   if (button.hasAttribute('aria-busy')) return;
@@ -61,7 +76,7 @@ async function toggleReaction(button, operation) {
     text.textContent = label;
   };
   button.setAttribute('aria-busy', 'true');
-  show(enabled, operation === 'like' ? likeLabel(Number(before.match(/\d+/)?.[0] ?? 0) + (enabled ? 1 : -1)) : bookmarkLabel(enabled));
+  show(enabled, operation === 'bookmark' ? bookmarkLabel(enabled) : reactionLabels[operation]({ like_count: counted(before, enabled), applied_count: counted(before, enabled) }));
   try {
     await request(postApi(id, operation), { enabled });
   } catch (error) {
@@ -72,8 +87,7 @@ async function toggleReaction(button, operation) {
   }
   try {
     const post = await request('/api/knowledge/' + encodeURIComponent(id));
-    show(operation === 'like' ? post.liked : post.bookmarked,
-      operation === 'like' ? likeLabel(post.like_count) : bookmarkLabel(post.bookmarked));
+    show(post[reactionState[operation]], reactionLabels[operation](post));
   } catch {
     // Saved already; the count catches up the next time the post is opened.
   }

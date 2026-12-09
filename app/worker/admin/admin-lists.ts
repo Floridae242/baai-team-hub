@@ -212,6 +212,10 @@ async function useHref(db: Transaction, team: string, use: any, ownerId: any) {
   if (use.kind === 'ndp') return hrefTo('ndp', { id: use.id });
   if (use.kind === 'demand') return hrefTo('skills', { id: use.id });
   if (use.kind === 'card' || use.kind === 'portfolio') return hrefTo('learning', { member: ownerId });
+  if (use.kind === 'aar') {
+    const card = await first(db, 'SELECT round_id FROM aar_cards WHERE team_id=? AND id=?', team, use.id);
+    return card ? hrefTo('aar-round', { id: card.round_id }) : '';
+  }
   const table = use.kind === 'entry' ? 'topic_entries' : 'topic_comments';
   const row = await first(db, `SELECT topic_kind,topic_id FROM ${table} WHERE team_id=? AND id=?`, team, use.id);
   return row ? topicHref(row.topic_kind, row.topic_id) : '';
@@ -222,7 +226,7 @@ async function fileRows(db: Transaction, user: Actor, now: string, get: any) {
   const files = await all(db, `SELECT f.id,f.owner_id,f.name,f.mime,f.size,f.created_at,u.display_name AS owner_name FROM files f
     JOIN users u ON u.id=f.owner_id WHERE f.team_id=? ORDER BY f.created_at DESC,f.id LIMIT 300`, user.team_id);
   const places: Record<string, any> = { card: 'การ์ดพอร์ต', knowledge: 'โพสต์ความรู้', ctc: 'รอบ CTC', ndp: 'ข้อเสนอ NDP', entry: 'รายการในพื้นที่ทำงาน',
-    comment: 'ความคิดเห็น', demand: 'หัวข้อทักษะ', portfolio: 'พอร์ต' };
+    comment: 'ความคิดเห็น', demand: 'หัวข้อทักษะ', portfolio: 'พอร์ต', aar: 'การ์ด AAR' };
   const result = [];
   for (const file of files) {
     if (!found(file, get('q'), ['name', 'owner_name']) || !await fileReadable(db, user, file)) continue;
