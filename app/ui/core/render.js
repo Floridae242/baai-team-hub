@@ -59,18 +59,28 @@ function render(focus = false) {
   }
   const view = isSettings ? settings() : isKnowledge ? knowledgeView(page, params) :
     { overview: overviewView, community, calendar: calendarView, ctc: ctcView, ndp: ndpView, skills: skillsView, learning: learningView, help: helpView, leaderboard, notifications: notificationsPage, members: membersPage,
-      profile: profilePage, guide: guideView, report: reportView, admin: adminPage, trash: trashPage }[page](params);
+      profile: profilePage, guide: guideView, report: reportView, admin: adminPage, trash: trashPage, 'aar-round': aarRoundView }[page](params);
   const navLink = ([id, symbol, title]) =>
     `<a href="${esc(pageHref(id))}"${id === page && !isSettings ? ' aria-current="page"' : ''}>${icon(symbol)}${title}</a>`;
+  // A heading goes in wherever the group changes; the phone's bottom bar hides them, its "เพิ่มเติม" sheet shows them.
+  const navItems = (list, before) => {
+    let group = before ? navGroups[before] : undefined;
+    return list.map((item) => {
+      const next = navGroups[item[0]];
+      const heading = next && next !== group ? `<p class="nav-heading">${next}</p>` : '';
+      group = next;
+      return heading + navLink(item);
+    }).join('');
+  };
   const inMore = !isSettings && pages.slice(primaryPages).some(([id]) => id === page);
   // Read while the page being replaced is still on screen.
   const kept = keepWhileUpdating(page, params);
   leaveReactPage();
   app.innerHTML = `<div class="shell"><aside class="sidebar">
     <a href="#overview" class="brand">${brandIcon}<span><strong>BAAI Team Hub</strong><small>ZyGen</small></span></a>
-    <nav class="nav" aria-label="เมนูหลัก">${pages.slice(0, primaryPages).map(navLink).join('')}
+    <nav class="nav" aria-label="เมนูหลัก">${navItems(pages.slice(0, primaryPages))}
     <button type="button" class="nav-more" data-action="nav-more" aria-expanded="false" aria-controls="nav-extra"${inMore ? ' aria-current="true"' : ''}>${icon('add')}เพิ่มเติม</button>
-    <div class="nav-extra" id="nav-extra">${pages.slice(primaryPages).map(navLink).join('')}</div></nav>
+    <div class="nav-extra" id="nav-extra">${navItems(pages.slice(primaryPages), pages[primaryPages - 1][0])}</div></nav>
     <div class="sidebottom"><div class="profile"><span class="avatar" aria-hidden="true">${icon('profile')}</span>
     <span><strong>${esc(state.user.display_name)}</strong><small>${labels.role[state.user.role]}</small></span></div></div>
   </aside><main id="main" tabindex="-1"><header class="topbar"><a href="#overview" class="mobile-brand">${brandIcon}BAAI Team Hub</a>
@@ -103,6 +113,7 @@ function render(focus = false) {
   void loadTopic(sequence);
   if (page === 'notifications') void loadNotices(sequence);
   if (page === 'calendar') void loadMonthTasks(params, sequence);
+  if (page === 'aar-round') void loadAar(params, sequence);
   if (page === 'members') void loadMembers(sequence);
   if (page === 'profile') void loadProfile(params, sequence);
   if (document.getElementById('finder')) {

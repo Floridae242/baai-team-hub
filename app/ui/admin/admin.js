@@ -17,7 +17,7 @@ const admRowActions = {
   'community.hide': 'ซ่อน', 'community.unhide': 'เลิกซ่อน', 'reply.hide': 'ซ่อน', 'reply.unhide': 'เลิกซ่อน', 'portfolio.restrict': 'จำกัดผู้ชม',
 };
 const admNeedsOwner = ['member.deactivate', 'member.transfer', 'site.owner', 'ndp.owner'];
-const admNoticeTypes = [['mention', 'ถูกกล่าวถึง'], ['reply', 'มีคนตอบ'], ['assigned', 'ได้รับมอบหมาย'], ['due', 'ใกล้หรือเลยกำหนด'], ['topic', 'หัวข้อที่ติดตาม'], ['help', 'คำขอช่วยงาน']];
+const admNoticeTypes = [['mention', 'ถูกกล่าวถึง'], ['reply', 'มีคนตอบ'], ['assigned', 'ได้รับมอบหมาย'], ['due', 'ใกล้หรือเลยกำหนด'], ['topic', 'หัวข้อที่ติดตาม'], ['help', 'คำขอช่วยงาน'], ['applied', 'มีคนนำบทเรียนไปใช้'], ['flag', 'มีคนแจ้งว่าควรแก้'], ['award', 'ได้รับแต้มหรือรางวัล']];
 let admData = null;
 let admResult = null;
 let admSequence = 0;

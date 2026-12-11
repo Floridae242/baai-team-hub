@@ -1,7 +1,10 @@
 // Sharing leaderboard. Nothing is stored per point: it is counted from what exists now,
 // so editing or resending can never add a second point.
-const scoreKinds = ['aar', 'poc', 'research', 'insight', 'solution'];
-const defaultWeights = { aar: 3, poc: 3, research: 2, insight: 1, solution: 2 };
+const scoreKinds = ['aar', 'poc', 'research', 'insight', 'solution', 'applied'];
+// `applied` (a colleague marked your lesson applied) starts at 0, so nothing changes until the team sets a weight.
+const defaultWeights: Record<string, number> = { aar: 3, poc: 3, research: 2, insight: 1, solution: 2, applied: 0 };
+// Versions saved before a kind existed get that kind's default.
+const withDefaults = (version: any) => ({ ...version, weights: { ...defaultWeights, ...version.weights } });
 const shiftDate = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 
 function roundDates(period: any, back: any, today: any) {
@@ -20,7 +23,7 @@ async function scoreSetting(db: Transaction, team: string) {
 }
 
 // A change counts for rounds that start after the day it was made.
-const rulesFor = (setting: any, start: string) => setting.versions.filter((version: any) => version.from <= start).at(-1) ?? { from: null, weights: defaultWeights };
+const rulesFor = (setting: any, start: string) => withDefaults(setting.versions.filter((version: any) => version.from <= start).at(-1) ?? { from: null, weights: defaultWeights });
 
 // How many finished rounds can be opened; the page stops offering older ones there.
 const oldestRound = 52;
@@ -33,11 +36,11 @@ async function readLeaderboard(db: Transaction, user: Actor, now: string, params
   const { start, end } = roundDates(period, back, bangkokDay(now));
   const setting = await scoreSetting(db, user.team_id);
   const rules = rulesFor(setting, start);
-  const latest = setting.versions.at(-1) ?? { from: null, weights: defaultWeights };
+  const latest = withDefaults(setting.versions.at(-1) ?? { from: null, weights: defaultWeights });
   const base = { period, back, max_back: oldestRound, start, end, enabled: setting.enabled, rules, latest, version: setting.updated_at };
   if (!setting.enabled) return { ...base, rows: [], me: null };
   const team = user.team_id;
-  const [members, posts, answers] = await Promise.all([
+  const [members, posts, answers, applied] = await Promise.all([
     all(db, 'SELECT u.id,u.display_name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.team_id=? AND m.active=1', team),
     all(db, "SELECT id,author_id,type,title,published_at FROM knowledge_posts WHERE team_id=? AND status='published'", team),
     all(db, `SELECT r.author_id,t.id,t.title,COALESCE(e.first_selected_at,r.created_at) AS first_selected_at FROM community_solutions s
@@ -45,9 +48,13 @@ async function readLeaderboard(db: Transaction, user: Actor, now: string, params
       JOIN community_replies r ON r.team_id=s.team_id AND r.id=s.reply_id
       JOIN community_topics t ON t.team_id=s.team_id AND t.id=s.topic_id
       WHERE s.team_id=? AND r.author_id<>t.author_id AND t.hidden_at IS NULL AND r.hidden_at IS NULL`, team),
+    // One per reader and post, counted from what exists now; the author never applies their own post.
+    all(db, `SELECT k.author_id,k.id,k.title,a.created_at FROM knowledge_applied a
+      JOIN knowledge_posts k ON k.team_id=a.team_id AND k.id=a.post_id AND k.status='published' WHERE a.team_id=?`, team),
   ]);
   const events = [
     ...posts.map((post) => ({ user: post.author_id, kind: post.type, at: post.published_at, id: post.id, title: post.title, page: 'knowledge' })),
+    ...applied.map((mark) => ({ user: mark.author_id, kind: 'applied', at: mark.created_at, id: mark.id, title: mark.title, page: 'knowledge' })),
     ...answers.map((answer) => ({ user: answer.author_id, kind: 'solution', at: answer.first_selected_at, id: answer.id, title: answer.title, page: 'community' })),
   ].filter((event) => { const day = bangkokDay(event.at); return day >= start && day <= end && rules.weights[event.kind] > 0; })
     .sort((a, b) => rules.weights[b.kind] - rules.weights[a.kind] || b.at.localeCompare(a.at));
@@ -71,8 +78,11 @@ async function readLeaderboard(db: Transaction, user: Actor, now: string, params
 
 async function saveScoreRules(db: Database, user: Actor, now: string, body: JsonBody) {
   if (user.role !== 'admin') forbidden();
+  const previous = withDefaults((await scoreSetting(db, user.team_id)).versions.at(-1) ?? { weights: defaultWeights });
   const weights = Object.fromEntries(scoreKinds.map((kind) => {
-    const value = Number(body['weight_' + kind]);
+    // Older clients do not send the newer kinds: keep what the team has.
+    const sent = body['weight_' + kind];
+    const value = sent === undefined && kind === 'applied' ? (previous.weights[kind] ?? 0) : Number(sent);
     if (!Number.isInteger(value) || value < 0 || value > 20) fail(400, 'คะแนนต้องเป็นจำนวนเต็ม 0 ถึง 20');
     return [kind, value];
   }));
@@ -83,7 +93,7 @@ async function saveScoreRules(db: Database, user: Actor, now: string, body: Json
     const setting = await scoreSetting(tx, user.team_id);
     if (setting.updated_at !== version) conflict();
     const from = shiftDate(bangkokDay(now), 1);
-    const latest = setting.versions.at(-1)?.weights ?? defaultWeights;
+    const latest = withDefaults(setting.versions.at(-1) ?? {}).weights;
     const versions = scoreKinds.every((kind) => latest[kind] === weights[kind]) ? setting.versions :
       [...setting.versions.filter((item: any) => item.from !== from), { from, weights }];
     const value = JSON.stringify({ enabled: Boolean(enabled), versions });

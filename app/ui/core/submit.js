@@ -8,7 +8,9 @@ modal.addEventListener('submit', async (event) => {
   if (kind === 'note') return void submitNote(form);
   let body = Object.fromEntries(new FormData(form));
   for (const checkbox of form.querySelectorAll('input[type="checkbox"]')) body[checkbox.name] = checkbox.checked;
+  if (kind === 'aar-round') body = aarRoundBody(body);
   if (kind === 'assessment') body.level = Number(body.level);
+  if (kind === 'knowledge-flag') body.enabled = body.enabled === 'true';
   if (kind === 'assignment') body.assigned = body.assignment === 'add';
   if (kind === 'member' && body.google_email) body.identity_subject = 'google:' + body.google_email.trim();
   const submit = event.submitter || form.querySelector('[type="submit"]');
@@ -30,6 +32,8 @@ modal.addEventListener('submit', async (event) => {
   let knowledgeFields;
   if (kind === 'knowledge-write') {
     body = knowledgeWriteBody(body, submit.value);
+    if (form.dataset.aarRound) body.aar_round_id = form.dataset.aarRound;
+    if (form.dataset.aarCards) body.aar_card_ids = form.dataset.aarCards.split(',');
     if (!validateKnowledgeWrite(form, body)) return;
     if (body.status === 'preview') {
       knowledgePreview(form, body);
@@ -55,7 +59,7 @@ modal.addEventListener('submit', async (event) => {
     const done = { 'help-new': 'ส่งคำขอแล้ว ติดตามได้ที่ “คำขอที่ส่ง”', 'help-move': 'สถานะคำขอ', 'help-availability': 'ความพร้อมของคุณ',
       'score-rules': 'กติกาคะแนน', card: 'ผลงาน', evidence: 'ไฟล์แนบ', shift: `เลื่อนกำหนดส่ง ${saved.changed} รอบ`,
       'topic-entry-save': 'ข้อมูลในหัวข้อ', 'topic-comment-save': 'ความคิดเห็น', 'topic-profile-save': 'ข้อมูลไซต์',
-      'demand-confirm': 'ยืนยันช่วงใช้จริงแล้ว', period: 'รอบรายงาน', demand: 'หัวข้อและช่วงที่ต้องใช้ทักษะ', update: 'รายงานและวันติดตาม' }[kind];
+      'demand-confirm': 'ยืนยันช่วงใช้จริงแล้ว', 'aar-round': 'รอบ AAR', 'aar-card': 'การ์ด AAR', period: 'รอบรายงาน', demand: 'หัวข้อและช่วงที่ต้องใช้ทักษะ', update: 'รายงานและวันติดตาม' }[kind];
     if (done) message = 'บันทึกสำเร็จ · ' + done;
     // Land on what was just written.
     const added = { 'topic-entry-save': ['updates', 'e-'], 'topic-comment-save': ['chat', 'c-'] }[kind];
@@ -71,7 +75,14 @@ modal.addEventListener('submit', async (event) => {
     if (kind === 'site' && route().page === 'ctc') {
       history.replaceState(null, '', link('ctc', { site: saved.id }));
     }
-    if (kind === 'knowledge-write') {
+    if (kind === 'aar-round') {
+      history.replaceState(null, '', link('aar-round', { id: saved.id }));
+      if (!body.version) message = await aarCopyLink(saved.id) ? 'เปิดรอบแล้ว คัดลอกลิงก์ไว้ส่งให้ผู้ร่วมรอบ' : 'เปิดรอบแล้ว คัดลอกลิงก์ไม่สำเร็จ ใช้ปุ่ม “คัดลอกลิงก์รอบ”';
+    }
+    // A draft summary written from the board leaves the person on the board.
+    if (kind === 'knowledge-write' && route().page === 'aar-round' && body.status === 'draft') {
+      message = 'บันทึกฉบับร่างแล้ว';
+    } else if (kind === 'knowledge-write') {
       const { page, params } = route();
       const destination = body.status === 'draft' ? 'my-knowledge' : page === 'aar' && body.type === 'aar' ? 'aar' : 'knowledge';
       const next = destination === page ? params : new URLSearchParams();
@@ -84,6 +95,14 @@ modal.addEventListener('submit', async (event) => {
       const { params } = route();
       history.replaceState(null, '', link('knowledge', { status: 'archived', id: params.get('id') }));
       message = 'จัดเก็บโพสต์แล้ว';
+    } else if (kind === 'achievement-equip') {
+      message = 'เปลี่ยนตราและกรอบแล้ว';
+    } else if (kind === 'achievement-rules') {
+      message = 'บันทึกกติกาแต้มแล้ว มีผลกับเหตุการณ์ครั้งต่อไป';
+    } else if (kind === 'knowledge-applied-note') {
+      message = body.note ? 'บันทึกแล้ว ผู้เขียนเห็นข้อความนี้พร้อมชื่อคุณ' : 'ถอนข้อความแล้ว';
+    } else if (kind === 'knowledge-flag') {
+      message = 'ส่งเหตุผลแล้ว ผู้เขียนเห็นเหตุผลโดยไม่เห็นชื่อคุณ';
     } else if (kind === 'comment-delete') {
       message = 'ลบความคิดเห็นแล้ว';
     } else if (kind === 'trash') {
@@ -102,6 +121,8 @@ modal.addEventListener('submit', async (event) => {
     modal.close();
     justSaved = kind === 'update' ? decodeURIComponent(endpoint.split('/')[3]) : saved?.id;
     const refreshed = await refresh(true);
+    // What the person just earned, with the reason, in words (not only an animation).
+    if (saved.award) message += ` · +${saved.award.points} แต้ม · ${saved.award.name}`;
     showNotice(refreshed ? message : 'บันทึกสำเร็จ แต่โหลดข้อมูลล่าสุดไม่สำเร็จ', !refreshed, postLink, !postLink || submitText === 'เผยแพร่');
   } catch (error) {
     if (knowledgeFields) {
@@ -109,7 +130,7 @@ modal.addEventListener('submit', async (event) => {
       if (showKnowledgeWriteError(form, error)) return;
     }
     if (error.status === 409 && await showLatest(form, kind, endpoint, errorBox)) return;
-    errorBox.textContent = knowledgeFields && !error.status
+    errorBox.textContent = (knowledgeFields || kind.startsWith('aar-')) && !error.status
       ? 'บันทึกไม่สำเร็จ ตรวจการเชื่อมต่อแล้วลองบันทึกอีกครั้ง'
       : error.message;
     errorBox.insertAdjacentHTML('beforeend', expiredSessionLink(error));

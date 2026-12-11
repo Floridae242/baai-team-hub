@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const file = process.argv[2] ?? 'dist-uat/server/index.js';
 const markers = [
-  '/__demo', '/demo-sources', 'LOCAL_DEMO', 'LOCAL_OPEN_SIGNUP', 'DEMO_AAR', 'เอกสารต้นฉบับตัวอย่าง', 'บัญชีทดลอง', 'ข้อมูลทดลอง', 'โหมดทดลอง', 'พื้นที่ทดลอง',
+  '/__demo', '/demo-sources', 'LOCAL_DEMO', 'LOCAL_OPEN_SIGNUP', 'DEMO_AAR', 'PRESENTATION', '/presentation/', 'เอกสารต้นฉบับตัวอย่าง', 'บัญชีทดลอง', 'ข้อมูลทดลอง', 'โหมดทดลอง', 'พื้นที่ทดลอง',
   'ผู้ดูแลทดลอง', 'demo-role', 'demo-control', 'demo-lead', 'demo-admin', 'demo-member', 'demo-colleague', 'example.com/baai',
   'oai-authenticated-user-id', 'signin-with-chatgpt', 'accounts.google.com', 'googleapis.com', 'GOOGLE_CLIENT_ID',
 ];

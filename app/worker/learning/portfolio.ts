@@ -44,8 +44,9 @@ async function readProfile(db: Transaction, user: Actor, params: URLSearchParams
   const visible = await portfolioAudience(db, user, ownerId);
   const row = visible ? await first(db, 'SELECT intro,ask_me,skills,avatar_file_id,updated_at FROM portfolios WHERE team_id=? AND user_id=?',
     user.team_id, ownerId) : null;
+  const achievements = await readAchievements(db, user, ownerId, new Date().toISOString());
   return {
-    owner, can_edit: ownerId === user.id, visible,
+    owner, can_edit: ownerId === user.id, visible, achievements,
     intro: row?.intro ?? null, ask_me: row?.ask_me ?? null, skills: row?.skills ?? null,
     avatar_file_id: row?.avatar_file_id ?? null, updated_at: row?.updated_at ?? null,
   };

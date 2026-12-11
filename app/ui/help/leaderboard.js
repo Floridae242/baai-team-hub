@@ -1,5 +1,5 @@
 // Sharing leaderboard: who shared what this round, and the rules that applied.
-const scoreNames = { aar: 'เผยแพร่ AAR', poc: 'แชร์ผล POC', research: 'แชร์ Research', insight: 'แชร์ Insight', solution: 'คำตอบถูกเลือกในชุมชน' };
+const scoreNames = { aar: 'เผยแพร่ AAR', poc: 'แชร์ผล POC', research: 'แชร์ Research', insight: 'แชร์ Insight', solution: 'คำตอบถูกเลือกในชุมชน', applied: 'บทเรียนถูกนำไปใช้แล้ว' };
 const medals = { 1: 'เหรียญทอง', 2: 'เหรียญเงิน', 3: 'เหรียญทองแดง' };
 let boardData;
 

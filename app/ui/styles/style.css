@@ -890,8 +890,12 @@ dialog::backdrop { background: #292242cc; }
 .knowledge-originals a { display: inline-flex; align-items: flex-start; gap: 7px; width: fit-content; padding: 5px 0; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .knowledge-originals small { font-size: .82rem; }
 
-@media (min-width: 761px) {
-  .nav-extra a:first-child { margin-top: 9px; }
+/* Menu headings: a quiet label above each group on the desktop rail and in the phone's "เพิ่มเติม" sheet. */
+.nav-heading { margin: 16px 0 0; padding: 0 10px; font-size: .74rem; font-weight: 700; letter-spacing: .02em; color: #cdbbe6; }
+@media (max-width: 760px) {
+  .nav > .nav-heading { display: none; }
+  .nav-extra .nav-heading { grid-column: 1 / -1; margin: 8px 0 0; color: var(--muted); }
+  .nav-extra .nav-heading:first-child { margin-top: 0; }
 }
 @media (max-width: 1020px) {
   .knowledge-welcome-copy { max-width: min(505px, 82%); }
@@ -1002,3 +1006,55 @@ dialog::backdrop { background: #292242cc; }
   .knowledge-quick-info > section { padding: 7px 11px; }
   .knowledge-quick-info > section:first-child p { display: inline; margin-right: 8px; }
 }
+
+.knowledge-lesson { display: grid; gap: 2px; margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.knowledge-list-items { max-width: 66ch; line-height: 1.8; }
+
+/* Library home: type chips, quick entries and the no-result suggestions. */
+.knowledge-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.knowledge-chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #d9cbed; border-radius: 999px; background: #fff; color: var(--brand-dark); font-weight: 700; text-decoration: none; }
+.knowledge-chips a:hover { background: var(--tint); }
+.knowledge-chips a[aria-current="true"] { background: var(--brand-dark); border-color: var(--brand-dark); color: #fff; }
+.knowledge-entries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.knowledge-entries a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid #d9cbed; border-radius: 12px; background: #f9f4ff; color: inherit; text-decoration: none; }
+.knowledge-entries a:hover { background: var(--tint); }
+.knowledge-entries strong { color: var(--brand-dark); }
+.knowledge-entries span { color: var(--muted); font-size: .88rem; }
+.knowledge-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.knowledge-suggest a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--tint); }
+@media (max-width: 480px) { .knowledge-entries { gap: 8px; } .knowledge-entries a { padding: 10px 12px; } .knowledge-entries span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .knowledge-chips a, .knowledge-entries a { transition: none; } }
+.knowledge-secondary-filters .btn { margin-top: 12px; }
+.knowledge-detail-context { margin: 2px 0 8px; color: var(--muted); font-weight: 650; }
+@media (max-width: 480px) { .knowledge-detail-context { margin: 0 0 4px; font-size: .86rem; } }
+/* On a narrow phone the contact card keeps the name and the ask button on one line so the source link stays above the menu. */
+@media (max-width: 480px) {
+  .knowledge-quick-info > section:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .knowledge-quick-info > section:first-child h2 { flex: 0 0 100%; }
+  .knowledge-quick-info > section:first-child p { margin: 0; }
+  .knowledge-quick-info > section:first-child small { display: none; }
+  .knowledge-quick-info > section:first-child .btn { min-height: 38px; padding: 4px 10px; }
+}
+@media (max-width: 480px) {
+  .knowledge-detail-header h1 { line-height: 1.38; }
+  .knowledge-originals small { font-size: .78rem; }
+}
+/* The body shows the starter questions without scrolling inside the box. */
+#field-body { min-height: 11rem; }
+/* Reasons readers gave for correcting a lesson: shown to the author and managers only, without names. */
+.knowledge-flags { margin-top: 16px; padding: clamp(15px, 3.5vw, 30px); }
+.knowledge-flags h2 { color: var(--brand-dark); }
+.knowledge-flags ul { margin: 10px 0; padding: 0; list-style: none; }
+.knowledge-flags li { padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.knowledge-facts { margin: 10px 0; color: var(--brand-dark); font-weight: 600; }
+
+/* Achievements: cumulative points, history and the profile frame. */
+.achv-points { font-size: 1.25rem; margin: 0; }
+.achv-total { font-size: 1.75rem; font-weight: 700; }
+.achv-progress { width: 100%; max-width: 28rem; height: 0.75rem; }
+.achv-list, .achv-history { padding-left: 1.25rem; }
+.achv-item[data-unlocked="false"] { opacity: 0.75; }
+.achv-history .is-revoked { text-decoration: line-through; color: var(--muted, #5b6770); }
+.profile-photo.frame-bee { outline: 4px solid #f2b705; outline-offset: 2px; border-radius: 50%; box-shadow: 0 0 0 8px rgba(242, 183, 5, 0.25); animation: achv-glow 2.4s ease-in-out 3; }
+@keyframes achv-glow { 50% { box-shadow: 0 0 0 14px rgba(242, 183, 5, 0.05); } }
+@media (prefers-reduced-motion: reduce) { .profile-photo.frame-bee { animation: none; } }

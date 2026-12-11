@@ -5,6 +5,7 @@ async function showLatest(form, kind, endpoint, errorBox) {
     'topic-entry-save': () => request(topicBase()).then((data) => data.entries.find((item) => item.id === id)),
     'topic-profile-save': () => request(topicBase()).then((data) => data.profile),
     'topic-comment-save': () => request(topicBase()).then((data) => data.comments.find((item) => item.id === id)),
+    'aar-card': () => request('/api/aar-rounds/' + encodeURIComponent(shownRound.id)).then((data) => data.cards.find((item) => item.id === id)),
     proposal: () => request('/api/proposals/' + encodeURIComponent(id)),
     demand: () => request('/api/skills/' + encodeURIComponent(id)),
     'demand-confirm': () => request('/api/skills/' + encodeURIComponent(id)),
@@ -20,7 +21,10 @@ async function showLatest(form, kind, endpoint, errorBox) {
   const values = { ...latest.details, ...latest };
   const lines = [...form.elements].filter((control) => control.name && control.type !== 'hidden' && !control.disabled && values[control.name])
     .map((control) => `${control.closest('.formgroup')?.querySelector('label')?.textContent.replace('*', '').trim() ?? control.name}: ${
-      control.name === 'owner_id' ? memberName(values[control.name]) : values[control.name]}`);
+      control.name === 'owner_id' ? memberName(values[control.name]) :
+        control.name === 'section' ? Object.fromEntries(aarSectionOptions())[values[control.name]] : values[control.name]}`);
+  // Moving a card sends its words unchanged, so take the newest ones.
+  if (kind === 'aar-card' && form.elements.body.type === 'hidden') form.elements.body.value = latest.body;
   form.elements.version.value = latest.updated_at;
   errorBox.innerHTML = `<p><strong>มีคนบันทึกก่อนคุณ ข้อความของคุณยังอยู่ในฟอร์ม</strong></p>
     <p class="latest-version">${esc('ข้อมูลล่าสุดในระบบ' + (latest.updated_by_name ? ' โดย ' + latest.updated_by_name : '') + '\n' + lines.join('\n'))}</p>
@@ -50,6 +54,13 @@ const forms = {
   reply: replyForm,
   'knowledge-write': (type) => knowledgeEditor({}, type || 'insight'),
   'work-knowledge-write': openWorkKnowledge,
+  'aar-new': () => aarRoundForm(),
+  'aar-edit': () => aarRoundForm(shownRound),
+  'aar-card': (section) => aarCardForm({ section }),
+  'aar-card-edit': (id) => aarCardForm(aarCardById(id)),
+  'aar-card-move': (id) => aarMoveForm(aarCardById(id)),
+  'aar-summarize': aarSummarize,
+  'aar-share': aarShare,
   bootstrap: () => formDialog('ตั้งค่าบัญชีผู้ดูแล', 'บัญชีนี้ได้รับอนุญาตให้เริ่มตั้งค่าทีม',
     field('display_name', 'ชื่อผู้ดูแล', '', { max: 100 }), '/api/bootstrap', 'bootstrap'),
   update: (id) => updateForm(state.periods.find((p) => p.id === id)),

@@ -8,6 +8,25 @@ export interface ProfileData {
   visible: boolean;
   intro: string | null; ask_me: string | null; skills: string | null;
   avatar_file_id: string | null; updated_at: string | null;
+  achievements: ProfileAchievements;
+}
+
+export interface AchievementEquipped { badge: { id: string; name: string } | null; frame: { id: string; name: string } | null }
+export interface AchievementRuleRow {
+  id: string; name: string; kind: 'badge' | 'achievement'; once: boolean; how: string; points: number; enabled: boolean;
+  unlocked: boolean; earned_at: string | null;
+}
+export interface AchievementFrameRow { id: string; name: string; how: string; unlocked: boolean; needed: number }
+export interface AchievementHistoryRow {
+  id: string; rule: string; points: number; reason: string; granted_at: string; revoked_at: string | null; revoked_reason: string | null;
+}
+/** Only on my own profile (`me`); on anyone else's only what they wear. "แต้มสะสม" is separate from the leaderboard score. */
+export interface ProfileAchievements {
+  equipped: AchievementEquipped;
+  me: null | {
+    points: number; frame_at: number; rules: AchievementRuleRow[]; frames: AchievementFrameRow[]; next: AchievementFrameRow | null;
+    history: AchievementHistoryRow[]; can_configure: boolean; version: string | null;
+  };
 }
 
 export interface SaveProfileBody { intro: string; ask_me: string; avatar_file_id: string | null; version: string | null }

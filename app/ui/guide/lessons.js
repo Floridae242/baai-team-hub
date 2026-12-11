@@ -17,7 +17,7 @@ const lessons = [
     stuck: 'ถ้าไม่พบ ลองคำค้นสั้นลง หรือถามในหน้า “ชุมชน”',
     steps: [
       { go: '#knowledge', target: '.knowledge-query input, input[name=q]', title: 'พิมพ์เรื่องที่อยากรู้', text: 'พิมพ์คำค้นแล้วกด “ค้นหา”' },
-      { go: '#knowledge', target: 'select[name=type]', title: 'เลือกประเภท', text: 'เลือก AAR (ทบทวนหลังจบงาน) หรือ POC (ผลทดลอง) แล้วกด “ใช้ตัวกรอง”' },
+      { go: '#knowledge', target: '.knowledge-chips', title: 'เลือกประเภท', text: 'กด AAR (ทบทวนหลังจบงาน) หรือ POC (ผลทดลอง) ผลค้นจะกรองให้ทันที' },
       { target: '#knowledge-content a[href*="knowledge?"][href*="id="]', click: true, title: 'เปิดบทเรียน', text: 'กดชื่อเรื่องที่ไฮไลต์',
         missing: 'ยังไม่มีบทเรียนในรายการ ล้างตัวกรอง หรือกด “แชร์ความรู้” เมื่อมีเรื่องจะแชร์' },
       { target: '[data-action="ask-author"]', title: 'ดูผู้แชร์แล้วถามต่อ', text: 'กด “ถามผู้แชร์ในความคิดเห็น” ถ้ามีข้อสงสัย',

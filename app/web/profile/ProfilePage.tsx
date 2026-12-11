@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { link } from '../shared/format';
 import { api } from '../shared/api';
 import { ButtonLink, Icon } from '../shared/ui';
+import { Achievements } from './Achievements';
 import type { EmployeeInfo, ProfileData, SaveProfileBody } from '../../shared/types/profile';
 
 const roleLabels = { member: 'สมาชิก', lead: 'หัวหน้าทีม', admin: 'ผู้ดูแล' } as const;
@@ -29,6 +30,8 @@ const Description = ({ title, text }: { title: string; text: string | null | und
 
 const message = (failure: unknown): string => failure instanceof Error ? failure.message : String(failure);
 
+const frameClass = (data: ProfileData): string => data.achievements.equipped.frame ? ' frame-' + data.achievements.equipped.frame.id : '';
+
 function Identity({ data, shell }: { data: ProfileData; shell: ProfileShell }) {
   const { owner } = data;
   const { employee } = shell;
@@ -36,10 +39,11 @@ function Identity({ data, shell }: { data: ProfileData; shell: ProfileShell }) {
   const group = own ? employee.employeeGroupName || employee.employeeGroup : '';
   return <>
     <div className="profile-card">
-      {data.avatar_file_id ? <img className="profile-photo" src={`/api/files/${encodeURIComponent(data.avatar_file_id)}`} alt={`รูปโปรไฟล์ของ ${owner.display_name}`} /> :
-        <span className="profile-photo" aria-hidden="true"><Icon name="profile" /></span>}
+      {data.avatar_file_id ? <img className={'profile-photo' + frameClass(data)} src={`/api/files/${encodeURIComponent(data.avatar_file_id)}`} alt={`รูปโปรไฟล์ของ ${owner.display_name}`} /> :
+        <span className={'profile-photo' + frameClass(data)} aria-hidden="true"><Icon name="profile" /></span>}
       <dl className="metadata"><Description title="ชื่อในทีม" text={owner.display_name} />
         <Description title="ชื่อในข้อมูลพนักงาน" text={own ? employee.name : ''} />
+        <Description title="ตราที่ใส่" text={data.achievements.equipped.badge?.name} /><Description title="กรอบ" text={data.achievements.equipped.frame?.name} />
         <Description title="ทีม" text={shell.teamName} /><Description title="สิทธิ์ใน Hub" text={roleLabels[owner.role]} />
         <Description title="กลุ่มพนักงาน" text={group} /><Description title="ตำแหน่ง" text={own ? employee.positionDescription : ''} /></dl></div>
     {data.can_edit && <p className="field-hint">{employee ? 'ชื่อ กลุ่ม และตำแหน่งมาจากข้อมูลพนักงาน ถ้าไม่ถูกต้องให้แจ้ง HR' :
@@ -115,6 +119,7 @@ export function ProfilePage(props: ProfilePageProps) {
   return <>
     <Panel title="ข้อมูลสมาชิก" icon="profile"><Identity data={data} shell={props.shell} /></Panel>
     <Panel title={data.can_edit ? 'ส่วนที่คุณแก้ได้' : 'แนะนำตัว'} icon="edit">{about}</Panel>
+    {data.achievements.me && <Panel title="ความสำเร็จของฉัน" icon="status-success"><Achievements me={data.achievements.me} /></Panel>}
     <Panel title="ต่อจากโปรไฟล์" icon="team">{more}</Panel>
   </>;
 }

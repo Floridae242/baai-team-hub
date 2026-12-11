@@ -33,14 +33,17 @@ document.addEventListener('click', (event) => {
     box?.scrollIntoView({ block: 'center' });
     box?.focus();
   }
+  else if (name === 'achv-wear' || name === 'achv-rules') void achievementDialog(name);
   else if (name === 'post-like') void toggleReaction(button, 'like');
   else if (name === 'post-bookmark') void toggleReaction(button, 'bookmark');
+  else if (name === 'post-applied') void toggleReaction(button, 'applied');
+  else if (name === 'post-unflag') void withdrawFlag(button);
   else if (name === 'post-share') void sharePost(button);
   else if (name === 'trash') void trashDialog(id);
   else if (name === 'trash-restore') void restoreFromTrash(button);
-  else if (['knowledge-edit', 'knowledge-archive', 'knowledge-merge'].includes(name)) {
+  else if (['knowledge-edit', 'knowledge-archive', 'knowledge-merge', 'post-flag', 'post-applied-note'].includes(name)) {
     const sequence = routeRender;
-    const openForm = { 'knowledge-edit': knowledgeEditor, 'knowledge-archive': knowledgeArchive, 'knowledge-merge': knowledgeMerge }[name];
+    const openForm = { 'knowledge-edit': knowledgeEditor, 'knowledge-archive': knowledgeArchive, 'knowledge-merge': knowledgeMerge, 'post-flag': knowledgeFlagDialog, 'post-applied-note': knowledgeAppliedNoteDialog }[name];
     button.disabled = true;
     const data = name === 'knowledge-merge' ? knowledgeMergeTags() : request('/api/knowledge/' + encodeURIComponent(id));
     void data.then((result) => {

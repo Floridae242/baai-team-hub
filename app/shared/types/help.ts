@@ -5,6 +5,8 @@ export interface HelpEvent { status: HelpStatus; actor_name: string; created_at:
 
 export interface HelpRequestRow extends HelpRequest {
   requester_id: string; problem: string; tried: string | null; skills: string | null; updated_at: string;
+  confirmed_at: string | null;
+  effort: 'quick' | 'hours' | 'day' | 'days' | null; work_mode: 'remote' | 'onsite' | 'either' | null; place: string | null; project: string | null;
   events: HelpEvent[];
   source: (HelpRequest['source'] & { title: string }) | null;
 }

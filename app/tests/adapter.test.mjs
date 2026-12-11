@@ -84,7 +84,7 @@ async function fixtures(db) {
 test('migrations apply once and refuse a newer database', async (t) => {
   const db = await createPglite();
   t.after(() => db.close());
-  assert.deepEqual(await migrate(db), ['001_schema.sql', '002_preferences_files_portfolio.sql', '003_help_and_scores.sql', '004_collaboration.sql', '005_admin_center.sql', '006_trash.sql', '007_logs.sql', '008_team_policy.sql']);
+  assert.deepEqual(await migrate(db), ['001_schema.sql', '002_preferences_files_portfolio.sql', '003_help_and_scores.sql', '004_collaboration.sql', '005_admin_center.sql', '006_trash.sql', '007_logs.sql', '008_team_policy.sql', '009_aar_rounds.sql', '010_applied_reactions.sql', '011_knowledge_flags.sql', '012_aar_formats.sql', '013_help_request_details.sql', '014_knowledge_notices.sql', '015_achievements.sql']);
   assert.deepEqual(await migrate(db), []);
   assert.deepEqual(await db.prepare("SELECT id FROM teams WHERE slug='baai'").bind().first(), { id: BAAI });
   await sql(db, "INSERT INTO schema_migrations(version) VALUES ('999_future.sql')");

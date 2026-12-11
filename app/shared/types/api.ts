@@ -68,6 +68,7 @@ export interface SaveMemberBody {
 
 export interface CommentBody extends Versioned { body: string }
 export interface ReactionBody { enabled: boolean }
+export interface FlagBody { enabled: boolean; reason?: string }
 export interface DeleteWithReasonBody { reason?: Optional<string> }
 
 export interface CommunityTopicBody { category: 'question' | 'knowledge' | 'idea'; title: string; body: string }
@@ -79,9 +80,14 @@ export interface TopicStatusBody { status: 'open' | 'closed' }
 export interface HelpRequestBody {
   kind: 'consult' | 'assign'; request_key: string; recipient_id: string; title: string; problem: string;
   tried?: Optional<string>; skills?: Optional<string>; due_on?: Optional<string>;
+  effort?: Optional<'quick' | 'hours' | 'day' | 'days'>; work_mode?: Optional<'remote' | 'onsite' | 'either'>;
+  place?: Optional<string>; project?: Optional<string>;
   source_kind?: Optional<'ctc' | 'ndp' | 'community' | 'skill'>; source_id?: Optional<string>;
 }
-export type HelpMove = 'accept' | 'decline' | 'ask' | 'reply' | 'finish' | 'cancel';
+export interface AppliedNoteBody { note: string }
+export interface AchievementEquipBody { badge: string | null; frame: string | null }
+export interface AchievementRulesBody { frame_at: number; version: string | null; [key: string]: unknown }
+export type HelpMove = 'accept' | 'decline' | 'ask' | 'reply' | 'finish' | 'cancel' | 'confirm';
 export interface HelpMoveBody { move: HelpMove; note?: Optional<string>; version: string }
 export type Availability = 'available' | 'limited' | 'busy';
 export interface AvailabilityBody { status?: Optional<Availability>; until_on?: Optional<string>; topics?: Optional<string>; note?: Optional<string> }
@@ -105,6 +111,8 @@ export interface WriteRoutes {
   'POST /api/knowledge/:id/comments': { body: CommentBody; result: Created };
   'POST /api/knowledge/:id/like': { body: ReactionBody; result: { enabled: boolean } };
   'POST /api/knowledge/:id/bookmark': { body: ReactionBody; result: { enabled: boolean } };
+  'POST /api/knowledge/:id/applied': { body: ReactionBody; result: { enabled: boolean } };
+  'POST /api/knowledge/:id/flag': { body: FlagBody; result: { enabled: boolean } };
   'POST /api/community': { body: CommunityTopicBody; result: Created };
   'POST /api/community/:id/reply': { body: CommunityReplyBody; result: Created };
   'POST /api/community/:id/helpful': { body: HelpfulBody; result: Created };

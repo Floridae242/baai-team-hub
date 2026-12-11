@@ -1,5 +1,5 @@
 // Evidence on any item: uploaded files, outside links and Hub posts, under that item's own rules.
-const evidenceKinds = ['card', 'knowledge', 'ctc', 'ndp', 'entry', 'comment', 'demand'];
+const evidenceKinds = ['card', 'knowledge', 'ctc', 'ndp', 'entry', 'comment', 'demand', 'aar'];
 const evidenceLimit = 10;
 const postVisibleTo = `(k.status='published' OR (k.status='draft' AND k.author_id=?))`;
 
@@ -14,6 +14,7 @@ async function portfolioAudience(db: Transaction, user: Actor, ownerId: any) {
 async function mayRead(db: Transaction, user: Actor, kind: string, id: string) {
   const team = user.team_id;
   if (kind === 'portfolio') return portfolioAudience(db, user, id);
+  if (kind === 'aar') return aarCardVisible(db, user, id);
   if (kind === 'card') {
     const card = await first(db, 'SELECT user_id,hidden FROM portfolio_cards WHERE team_id=? AND id=?', team, id);
     return Boolean(card) && (card!.user_id === user.id || (!card!.hidden && await portfolioAudience(db, user, card!.user_id)));
@@ -35,6 +36,9 @@ async function mayEdit(db: Transaction, user: Actor, kind: string, id: string) {
   if (kind === 'knowledge') {
     return Boolean(await first(db, `SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status<>'archived'
       AND (author_id=? OR (status='published' AND ?::int=1))`, team, id, user.id, isManager(user) ? 1 : 0));
+  }
+  if (kind === 'aar') {
+    return await aarCardVisible(db, user, id) && Boolean(await first(db, 'SELECT 1 FROM aar_cards WHERE team_id=? AND id=? AND author_id=?', team, id, user.id));
   }
   if (kind === 'ctc') return Boolean((await readItem(db, user, new Date().toISOString(), 'periods', id)).can_edit);
   // Shared items: every member may add to them. Comment files belong to the comment's author.
@@ -110,7 +114,7 @@ async function replaceEvidence(tx: Transaction, user: Actor, now: string, kind: 
   // What was taken off goes to the trash; what stays is rewritten in its new order.
   const shown = await all(tx, `SELECT id,kind,file_id,url,post_id,label FROM attachments
     WHERE team_id=? AND target_kind=? AND target_id=? AND NOT (${unseen})`, team, kind, targetId, user.id);
-  const named = kind !== 'card' && !(kind === 'knowledge' &&
+  const named = kind !== 'card' && kind !== 'aar' && !(kind === 'knowledge' &&
     await first(tx, "SELECT 1 FROM knowledge_posts WHERE team_id=? AND id=? AND status='draft'", team, targetId));
   for (const row of shown.filter((item) => !kept.has(keyOf(item)))) {
     await markDeleted(tx, user, now, 'attachment', row.id, null);

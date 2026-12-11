@@ -1,5 +1,5 @@
 // GET /api/leaderboard
-export type ScoreKind = 'aar' | 'poc' | 'research' | 'insight' | 'solution';
+export type ScoreKind = 'aar' | 'poc' | 'research' | 'insight' | 'solution' | 'applied';
 export type Weights = Record<ScoreKind, number>;
 export type Counts = Record<ScoreKind, number>;
 

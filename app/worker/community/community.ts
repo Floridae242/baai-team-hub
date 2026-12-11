@@ -151,6 +151,12 @@ async function selectCommunitySolution(db: Transaction, user: Actor, topic: Row,
       // Only the first time counts, so choosing again later does not move or repeat a point.
       await db.prepare(`INSERT INTO community_solution_events(team_id,topic_id,reply_id,first_selected_at) VALUES (?,?,?,?)
         ON CONFLICT(team_id,topic_id,reply_id) DO NOTHING`).bind(team, topic.id, replyId, new Date().toISOString()).run();
+      // The reply's author is credited once per reply (never for answering your own question).
+      const reply = await first(db, 'SELECT author_id FROM community_replies WHERE team_id=? AND id=?', team, replyId);
+      if (reply && reply.author_id !== user.id) {
+        await grantAchievement(db, user, new Date().toISOString(), { recipient: reply.author_id, rule: 'answer_selected', key: replyId,
+          kind: 'community_reply', id: replyId, by: user.id, reason: 'คำตอบของคุณถูกเลือกว่าช่วยแก้ปัญหา' });
+      }
       return;
     }
     await requireActor(db, user);

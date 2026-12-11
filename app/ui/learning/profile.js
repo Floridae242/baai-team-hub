@@ -8,15 +8,64 @@ const profilePage = (params) => heading(params.get('member') && params.get('memb
 
 const profileUrl = (params) => '/api/profile' + (params.get('member') ? '?' + new URLSearchParams({ member: params.get('member') }) : '');
 
+// "ความสำเร็จของฉัน": the cumulative points (separate from the leaderboard's sharing score), what was earned and why.
+function achievementsPanel(me) {
+  const next = me.next ? `อีก ${me.next.needed} แต้ม จะปลดล็อกกรอบ “${me.next.name}”` : 'ปลดล็อกกรอบครบทุกแบบแล้ว';
+  const items = [...me.rules.map((rule) => ({ name: rule.name, text: rule.unlocked ? 'ได้รับแล้ว ' + timeLabel(rule.earned_at) : 'ยังไม่ได้รับ · ' + rule.how,
+    points: rule.enabled ? `+${rule.points} แต้ม` : 'ปิดอยู่', open: rule.unlocked })),
+  ...me.frames.map((frame) => ({ name: 'กรอบ ' + frame.name, text: frame.unlocked ? 'ปลดล็อกแล้ว' : 'ยังไม่ปลดล็อก · ' + frame.how, points: '', open: frame.unlocked }))];
+  return `<div class="section-body achievements">
+    <p class="achv-points"><b>แต้มสะสม</b> <span class="achv-total">${me.points}</span> แต้ม</p>
+    <p class="sub">แยกจากคะแนนแบ่งปันบนกระดานคะแนน</p>
+    <p class="achv-next">${esc(next)}</p>
+    <progress class="achv-progress" max="${me.frame_at}" value="${Math.min(me.points, me.frame_at)}" aria-label="ความคืบหน้าถึงกรอบถัดไป"></progress>
+    <ul class="achv-list">${items.map((item) => `<li class="achv-item" data-unlocked="${item.open}"><b>${esc(item.name)}</b>
+      <span class="sub">${esc(item.points)}</span> <span>${esc(item.text)}</span></li>`).join('')}</ul>
+    <h3>ประวัติแต้ม</h3>
+    ${me.history.length ? `<ol class="achv-history">${me.history.map((row) => `<li${row.revoked_at ? ' class="is-revoked"' : ''}>
+      <b>${row.revoked_at ? 'ถอนคืนแล้ว' : '+' + row.points + ' แต้ม'}</b> · ${esc(row.reason)} · ${esc(timeLabel(row.granted_at))}</li>`).join('')}</ol>` :
+    '<p class="sub">ยังไม่มีแต้ม เริ่มจากเผยแพร่บทเรียน AAR หรือช่วยเพื่อนในทีม</p>'}
+    <div class="row-actions"><button type="button" class="btn secondary" data-action="achv-wear">เลือกตราและกรอบที่ใส่</button>
+      ${me.can_configure ? '<button type="button" class="btn secondary" data-action="achv-rules">ปรับกติกาแต้ม</button>' : ''}</div></div>`;
+}
+
+async function achievementDialog(name) {
+  let me;
+  let worn;
+  try {
+    const { achievements } = await request('/api/profile');
+    ({ me } = achievements);
+    worn = achievements.equipped;
+  } catch (error) {
+    showNotice(error.message, true);
+    return;
+  }
+  if (name === 'achv-wear') {
+    formDialog('เลือกตราและกรอบที่ใส่', 'ที่โปรไฟล์ของคุณ',
+      select('badge', 'ตรา', worn.badge?.id || '', me.rules.filter((rule) => rule.unlocked).map((rule) => [rule.id, rule.name]), { required: false, placeholder: 'ไม่ใส่' }) +
+      select('frame', 'กรอบรูปโปรไฟล์', worn.frame?.id || '', me.frames.filter((frame) => frame.unlocked).map((frame) => [frame.id, frame.name]), { required: false, placeholder: 'ไม่ใส่' }),
+      '/api/achievement-equip', 'achievement-equip');
+    return;
+  }
+  formDialog('ปรับกติกาแต้ม', 'มีผลกับเหตุการณ์ครั้งต่อไป แต้มที่ให้ไปแล้วไม่เปลี่ยน',
+    hidden('version', me.version || '') + me.rules.map((rule) => pair(
+      field('points_' + rule.id, rule.name, String(rule.points), { type: 'number', max: 3 }), toggle('on_' + rule.id, 'เปิดใช้', rule.enabled))).join('') +
+    field('frame_at', 'แต้มสะสมที่ปลดล็อกกรอบ', String(me.frame_at), { type: 'number', max: 5 }),
+    '/api/achievement-rules', 'achievement-rules');
+}
+
+const frameClass = (data) => data.achievements.equipped.frame ? ' frame-' + data.achievements.equipped.frame.id : '';
+
 function profileIdentity(data) {
   const { owner } = data;
   const own = data.can_edit && state.employee;
   const group = own && (state.employee.employeeGroupName || state.employee.employeeGroup);
   return `<div class="profile-card">
-    ${data.avatar_file_id ? `<img class="profile-photo" src="/api/files/${esc(encodeURIComponent(data.avatar_file_id))}" alt="รูปโปรไฟล์ของ ${esc(owner.display_name)}">` :
-    `<span class="profile-photo" aria-hidden="true">${icon('profile')}</span>`}
+    ${data.avatar_file_id ? `<img class="profile-photo${frameClass(data)}" src="/api/files/${esc(encodeURIComponent(data.avatar_file_id))}" alt="รูปโปรไฟล์ของ ${esc(owner.display_name)}">` :
+    `<span class="profile-photo${frameClass(data)}" aria-hidden="true">${icon('profile')}</span>`}
     <dl class="metadata">${description('ชื่อในทีม', owner.display_name)}
       ${description('ชื่อในข้อมูลพนักงาน', own ? state.employee.name : '')}
+      ${description('ตราที่ใส่', data.achievements.equipped.badge?.name || '')}${description('กรอบ', data.achievements.equipped.frame?.name || '')}
       ${description('ทีม', state.user.team_name)}${description('สิทธิ์ใน Hub', labels.role[owner.role])}
       ${description('กลุ่มพนักงาน', group || '')}${description('ตำแหน่ง', own ? state.employee.positionDescription : '')}</dl></div>
   ${data.can_edit ? `<p class="field-hint">${state.employee ? 'ชื่อ กลุ่ม และตำแหน่งมาจากข้อมูลพนักงาน ถ้าไม่ถูกต้องให้แจ้ง HR' :
@@ -55,6 +104,7 @@ function profileView(data) {
       ${buttonLink(link('knowledge', { author: data.owner.id }), 'โพสต์ที่แชร์')}</div>`;
   return panel('ข้อมูลสมาชิก', profileIdentity(data), '', 'profile') +
     panel(data.can_edit ? 'ส่วนที่คุณแก้ได้' : 'แนะนำตัว', about, '', 'edit') +
+    (data.achievements.me ? panel('ความสำเร็จของฉัน', achievementsPanel(data.achievements.me), '', 'status-success') : '') +
     panel('ต่อจากโปรไฟล์', more, '', 'team');
 }
 

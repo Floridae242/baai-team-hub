@@ -4,7 +4,7 @@ import { link, longDay } from '../shared/format';
 import { ButtonLink, Icon, Mascot, TextLink } from '../shared/ui';
 import type { Counts, LeaderboardData, LeaderboardRow, ScoreKind, Weights } from '../../shared/types/leaderboard';
 
-const scoreNames: Record<ScoreKind, string> = { aar: 'เผยแพร่ AAR', poc: 'แชร์ผล POC', research: 'แชร์ Research', insight: 'แชร์ Insight', solution: 'คำตอบถูกเลือกในชุมชน' };
+const scoreNames: Record<ScoreKind, string> = { aar: 'เผยแพร่ AAR', poc: 'แชร์ผล POC', research: 'แชร์ Research', insight: 'แชร์ Insight', solution: 'คำตอบถูกเลือกในชุมชน', applied: 'บทเรียนถูกนำไปใช้แล้ว' };
 const medals: Record<number, string> = { 1: 'เหรียญทอง', 2: 'เหรียญเงิน', 3: 'เหรียญทองแดง' };
 
 export interface LeaderboardPageProps {

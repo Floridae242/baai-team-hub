@@ -44,13 +44,14 @@ function helpCard(item) {
   ] : [
     item.status === 'info' ? helpStepButton(item, 'reply', 'ตอบรายละเอียด', 'btn primary') : '',
     openHelp(item) ? helpStepButton(item, 'cancel', 'ยกเลิกคำขอ') : '',
+    item.status === 'done' && item.kind === 'consult' && !item.confirmed_at ? helpStepButton(item, 'confirm', 'ยืนยันว่าเสร็จตามที่ตกลง', 'btn primary') : '',
   ];
   return `<article class="compact-item help-item" data-request="${esc(item.id)}">
     <div class="itemtop"><h3>${esc(item.title)}</h3><div class="badges">${pill(helpKinds[item.kind])}${pill(...helpStatus[item.status])}</div></div>
     <p class="sub">${received ? 'จาก ' + esc(item.requester_name) : 'ถึง ' + esc(item.recipient_name)} · ${item.due_on ?
       (item.kind === 'assign' ? 'กำหนดส่ง ' : 'อยากได้คำตอบ ') + esc(longDay(item.due_on)) : 'ไม่ระบุวัน'}</p>
     <dl class="metadata">${description(item.kind === 'assign' ? 'เป้าหมาย' : 'ปัญหา', item.problem)}
-      ${item.tried ? description('สิ่งที่ลองแล้ว', item.tried) : ''}${item.skills ? description('ทักษะที่ต้องการ', item.skills) : ''}</dl>
+      ${item.tried ? description('สิ่งที่ลองแล้ว', item.tried) : ''}${item.skills ? description('ทักษะที่ต้องการ', item.skills) : ''}${item.project ? description('โปรเจกต์หรือลูกค้า', item.project) : ''}${item.effort ? description('แรงที่ใช้', helpEfforts[item.effort]) : ''}${item.work_mode ? description('รูปแบบงาน', helpModes[item.work_mode]) : ''}${item.place ? description('สถานที่', item.place) : ''}</dl>
     ${item.source ? `<p>งานต้นทาง: ${textLink(helpSourceUrl(item.source), item.source.title)}</p>` : ''}
     <details><summary>ประวัติ ${item.events.length} รายการ</summary><ul class="help-history">${item.events.map((event) =>
       `<li><b>${helpStatus[event.status][0]}</b> · ${esc(event.actor_name)} · ${esc(timeLabel(event.created_at))}${event.note ? `<p>${esc(event.note)}</p>` : ''}</li>`).join('')}</ul></details>
@@ -138,6 +139,9 @@ function help(params) {
   return top + '<div id="finder" aria-live="polite"><div class="loading-block" role="status"><span>กำลังค้นหา…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div></div>';
 }
 
+const helpEfforts = { quick: 'ไม่เกิน 15 นาที', hours: 'ไม่กี่ชั่วโมง', day: 'ราวหนึ่งวัน', days: 'หลายวัน' };
+const helpModes = { remote: 'ทำทางไกล', onsite: 'ต้องไปที่หน้างาน', either: 'ได้ทั้งสองแบบ' };
+
 // The draft starts from the search and the source item; everything stays editable before sending.
 function helpForm(kind, recipient, found = finderResult) {
   const person = found.people.find((item) => item.id === recipient);
@@ -151,6 +155,10 @@ function helpForm(kind, recipient, found = finderResult) {
     area('problem', assign ? 'เป้าหมายของงาน' : 'ปัญหา', assign ? '' : found.q) +
     (assign ? '' : area('tried', 'สิ่งที่ลองแล้ว', '', false)) +
     field('skills', 'ทักษะที่ต้องการ', skills, { required: false, max: 300 }) +
+    field('project', 'โปรเจกต์หรือลูกค้า', (source?.title ?? '').slice(0, 100), { required: false, max: 100 }) +
+    select('effort', 'แรงที่ใช้โดยประมาณ', '', Object.entries(helpEfforts), { required: false, placeholder: 'ไม่ระบุ' }) +
+    select('work_mode', 'รูปแบบงาน', '', Object.entries(helpModes), { required: false, placeholder: 'ไม่ระบุ' }) +
+    field('place', 'สถานที่', '', { required: false, max: 100 }) +
     field('due_on', assign ? 'วันกำหนดส่ง' : 'วันที่อยากได้คำตอบ', found.end, { type: 'date', required: assign }) +
     `<div class="share-preview"><b>${esc(person.display_name)} จะเห็น:</b> ชื่อคุณ และทุกช่องด้านบน${source ?
       ` และลิงก์ “${esc(source.title)}” ซึ่งสมาชิกทีมเปิดได้ตามสิทธิ์เดิม` : ''} ผู้อื่นในทีมไม่เห็นคำขอนี้ เอกสารลูกค้าภายนอกยังใช้สิทธิ์ของต้นทาง
@@ -158,7 +166,7 @@ function helpForm(kind, recipient, found = finderResult) {
     '/api/help-requests', 'help-new', { submit: `<button type="submit" class="btn primary">${assign ? 'ยืนยันมอบหมาย' : 'ส่งคำขอ'}</button>` });
 }
 
-const helpMoveTitles = { accept: 'รับเรื่อง', decline: 'ปฏิเสธคำขอ', ask: 'ขอรายละเอียดเพิ่ม', reply: 'ตอบรายละเอียด', finish: 'ปิดงานว่าเสร็จแล้ว', cancel: 'ยกเลิกคำขอ' };
+const helpMoveTitles = { accept: 'รับเรื่อง', decline: 'ปฏิเสธคำขอ', ask: 'ขอรายละเอียดเพิ่ม', reply: 'ตอบรายละเอียด', finish: 'ปิดงานว่าเสร็จแล้ว', cancel: 'ยกเลิกคำขอ', confirm: 'ยืนยันว่าเสร็จตามที่ตกลง' };
 function helpMoveForm(target) {
   const [id, move] = target.split(':');
   const item = state.requests.find((request_) => request_.id === id);

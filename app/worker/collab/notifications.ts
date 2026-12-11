@@ -1,5 +1,5 @@
 // Notices keep only what they point at; titles are read when shown, under the reader's access.
-const noticeTypes = ['mention', 'reply', 'assigned', 'due', 'topic', 'help'];
+const noticeTypes = ['mention', 'reply', 'assigned', 'due', 'topic', 'help', 'applied', 'flag', 'award'];
 // When one event concerns a person in two ways, the more direct one is sent.
 const noticeRank = Object.fromEntries(noticeTypes.map((type, index) => [type, index]));
 
@@ -53,13 +53,16 @@ async function notifyDeadline(tx: Transaction, user: Actor, now: string, siteId:
 const noticeList = `
   SELECT n.id,n.type,n.topic_kind,n.topic_id,n.anchor,n.events,n.created_at,n.read_at,u.display_name AS actor_name,
     CASE n.topic_kind WHEN 'site' THEN s.site_code || ' · ' || s.name WHEN 'ndp' THEN p.title
-      WHEN 'skill' THEN d.title ELSE h.title END AS title,
+      WHEN 'skill' THEN d.title WHEN 'knowledge' THEN k.title
+      WHEN 'achievement' THEN CASE WHEN w.points > 0 THEN '+' || w.points || ' แต้ม · ' || w.reason ELSE w.reason END ELSE h.title END AS title,
     h.recipient_id
   FROM (SELECT * FROM notifications WHERE team_id=? AND user_id=? ORDER BY created_at DESC,id LIMIT 100) n
   JOIN users u ON u.id=n.actor_id
   LEFT JOIN sites s ON n.topic_kind='site' AND s.team_id=n.team_id AND s.id=n.topic_id
   LEFT JOIN ndp_proposals p ON n.topic_kind='ndp' AND p.team_id=n.team_id AND p.id=n.topic_id
   LEFT JOIN skill_demands d ON n.topic_kind='skill' AND d.team_id=n.team_id AND d.id=n.topic_id
+  LEFT JOIN knowledge_posts k ON n.topic_kind='knowledge' AND k.team_id=n.team_id AND k.id=n.topic_id AND k.author_id=n.user_id
+  LEFT JOIN achievement_awards w ON n.topic_kind='achievement' AND w.team_id=n.team_id AND w.id=n.topic_id AND w.user_id=n.user_id
   LEFT JOIN help_requests h ON n.topic_kind='help' AND h.team_id=n.team_id AND h.id=n.topic_id
     AND (h.requester_id=n.user_id OR h.recipient_id=n.user_id)
   ORDER BY n.created_at DESC,n.id`;
@@ -71,7 +74,9 @@ async function listNotifications(db: Transaction, user: Actor): Promise<Row> {
     mutedTypes(db, user.team_id, user.id),
   ]);
   const items = rows.filter((row) => row.title !== null)
-    .map(({ recipient_id, ...row }) => ({ ...row, received: recipient_id === user.id }));
+    // Readers who applied or flagged a post stay unnamed.
+    .map(({ recipient_id, ...row }) => ({ ...row, actor_name: row.type === 'award' ? 'Hub' : row.type === 'applied' || row.type === 'flag' ? 'ผู้อ่าน' : row.actor_name,
+      received: recipient_id === user.id }));
   return { items, muted };
 }
 
@@ -80,6 +85,8 @@ const unreadCount = async (db: Transaction, user: Actor): Promise<number> => Num
     AND CASE n.topic_kind WHEN 'site' THEN EXISTS (SELECT 1 FROM sites t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
       WHEN 'ndp' THEN EXISTS (SELECT 1 FROM ndp_proposals t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
       WHEN 'skill' THEN EXISTS (SELECT 1 FROM skill_demands t WHERE t.team_id=n.team_id AND t.id=n.topic_id)
+      WHEN 'knowledge' THEN EXISTS (SELECT 1 FROM knowledge_posts t WHERE t.team_id=n.team_id AND t.id=n.topic_id AND t.author_id=n.user_id)
+      WHEN 'achievement' THEN EXISTS (SELECT 1 FROM achievement_awards t WHERE t.team_id=n.team_id AND t.id=n.topic_id AND t.user_id=n.user_id)
       ELSE TRUE END`, user.team_id, user.id))!.total);
 
 async function writeNotifications(db: Transaction, user: Actor, now: string, operation: string, body: JsonBody): Promise<Row> {

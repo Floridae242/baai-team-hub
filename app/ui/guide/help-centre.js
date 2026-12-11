@@ -13,7 +13,7 @@ const commonTasks = ['post-write', 'knowledge-search', 'ctc-update', 'skill-prop
   'calendar-who', 'post-delete', 'trash-restore'];
 const pagesWithSpace = ['ctc', 'ndp', 'skills'];
 
-const helpPageOf = (page, isSettings) => isSettings ? 'settings' : ['aar', 'my-knowledge'].includes(page) ? 'knowledge' : page;
+const helpPageOf = (page, isSettings) => isSettings ? 'settings' : ['aar', 'aar-round', 'my-knowledge'].includes(page) ? 'knowledge' : page;
 
 function pageFoot(page, isSettings) {
   const guide = page === 'guide' ? '' : textLink(link('guide', { page: helpPageOf(page, isSettings), from: location.hash || '#overview' }), 'วิธีใช้หน้านี้');

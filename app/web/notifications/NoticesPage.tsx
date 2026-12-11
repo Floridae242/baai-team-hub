@@ -6,6 +6,8 @@ import type { NoticeItem, NoticesData, NoticeType } from '../../shared/types/not
 const noticeLabels: Record<NoticeType, string> = {
   mention: 'กล่าวถึงคุณ', reply: 'ตอบความคิดเห็นของคุณ', assigned: 'มอบหมายงานให้คุณ', due: 'เปลี่ยนวันติดตามงานของคุณ',
   topic: 'มีความเคลื่อนไหวในหัวข้อที่ติดตาม', help: 'อัปเดตคำขอความช่วยเหลือ',
+  applied: 'นำบทเรียนของคุณไปใช้แล้ว', flag: 'แจ้งว่าบทเรียนของคุณควรแก้',
+  award: 'ให้รางวัลคุณ',
 };
 
 export interface NoticesPageProps {

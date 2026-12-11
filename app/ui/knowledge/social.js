@@ -3,15 +3,88 @@ let shownPost;
 const postApi = (id, operation) => `/api/knowledge/${encodeURIComponent(id)}/${operation}`;
 const likeLabel = (count) => `ถูกใจ ${count}`;
 const bookmarkLabel = (saved) => saved ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่าน';
+const appliedLabel = (count) => `นำไปใช้แล้ว ${count}`;
+const reactionLabels = {
+  like: (post) => likeLabel(post.like_count),
+  bookmark: (post) => bookmarkLabel(post.bookmarked),
+  applied: (post) => appliedLabel(post.applied_count),
+};
+const reactionState = { like: 'liked', bookmark: 'bookmarked', applied: 'applied' };
 
 const toggleButton = (name, pressed, symbol, label, id) =>
   `<button type="button" class="btn secondary" data-action="${name}" data-id="${esc(id)}" aria-pressed="${pressed}">
     ${icon(symbol)}<span>${esc(label)}</span></button>`;
 
+// The author sees how many colleagues used the lesson, but cannot mark their own post.
+const appliedControl = (post) => post.author_id === state.user.id
+  ? `<span class="sub knowledge-applied-count">${esc(appliedLabel(post.applied_count))}</span>`
+  : toggleButton('post-applied', post.applied, 'status-success', appliedLabel(post.applied_count), post.id);
+
+// Telling the author a lesson should be corrected. The author cannot flag their own post.
+const appliedNoteControl = (post) => post.author_id === state.user.id ? ''
+  : `<button type="button" class="btn secondary" data-action="post-applied-note" data-id="${esc(post.id)}">${icon('document')}<span>${post.my_applied_note ? 'แก้เรื่องที่นำไปใช้' : 'เล่าว่านำไปใช้อย่างไร'}</span></button>`;
+const flagControl = (post) => post.author_id === state.user.id ? ''
+  : `<button type="button" class="btn secondary" data-action="post-flag" data-id="${esc(post.id)}">${icon('status-warning')}<span>${post.flagged ? 'ควรแก้ · แจ้งแล้ว' : 'ควรแก้'}</span></button>`;
+
+// Only the author and managers get the reasons, and the reasons carry no name.
+function knowledgeFlagReasons(post) {
+  if (post.status !== 'published' || !post.flag_reasons.length) return '';
+  return `<section class="panel knowledge-flags" aria-labelledby="flags-title">
+    <h2 id="flags-title">ผู้อ่านแจ้งว่าควรแก้ (${post.flag_reasons.length})</h2>
+    <ul>${post.flag_reasons.map((item) => `<li><p class="knowledge-prose">${esc(item.reason)}</p>
+      <p class="sub">${esc(timeLabel(item.created_at))}</p></li>`).join('')}</ul>
+    <p class="sub">ไม่แสดงชื่อผู้แจ้ง</p>
+  </section>`;
+}
+
+// How a reader used the lesson. A note of enough substance is what counts for the author; an empty note takes it back.
+function knowledgeAppliedNoteDialog(post) {
+  formDialog('เล่าว่านำไปใช้อย่างไร', post.title,
+    field('note', 'ใช้กับงานอะไร และได้ผลอย่างไร', post.my_applied_note || '', { type: 'textarea', max: 500, required: false }) +
+    '<p class="sub">เล่าอย่างน้อย 20 ตัวอักษร ผู้เขียน หัวหน้าทีม และผู้ดูแลเห็นข้อความนี้พร้อมชื่อคุณ เว้นว่างเพื่อถอนข้อความ</p>',
+    postApi(post.id, 'applied-note'), 'knowledge-applied-note', { submit: '<button type="submit" class="btn primary">บันทึก</button>' });
+}
+
+// The author and managers read how people used the lesson.
+function knowledgeAppliedNotes(post) {
+  if (post.status !== 'published' || !post.applied_notes.length) return '';
+  return `<section class="panel knowledge-applied" aria-labelledby="applied-title">
+    <h2 id="applied-title">เพื่อนนำไปใช้อย่างไร (${post.applied_notes.length})</h2>
+    <ul>${post.applied_notes.map((item) => `<li><p class="knowledge-prose">${esc(item.note)}</p>
+      <p class="sub">${esc(item.author_name)} · ${esc(timeLabel(item.created_at))}</p></li>`).join('')}</ul>
+  </section>`;
+}
+
+function knowledgeFlagDialog(post) {
+  const withdraw = post.flagged
+    ? `<button type="button" class="btn secondary" data-action="post-unflag" data-id="${esc(post.id)}">ถอนการแจ้ง</button>` : '';
+  formDialog('แจ้งว่าควรแก้', post.title,
+    hidden('enabled', 'true') + field('reason', 'ควรแก้อะไร', post.my_flag_reason || '', { type: 'textarea', max: 300 }) +
+    '<p class="sub">ผู้เขียน หัวหน้าทีม และผู้ดูแลเห็นเหตุผลนี้ โดยไม่เห็นชื่อคุณ และไม่นับเป็นคะแนน</p>',
+    postApi(post.id, 'flag'), 'knowledge-flag', {
+      submit: withdraw + '<button type="submit" class="btn primary">ส่งเหตุผล</button>',
+    });
+}
+
+async function withdrawFlag(button) {
+  try {
+    await request(postApi(button.dataset.id, 'flag'), { enabled: false });
+  } catch (error) {
+    showNotice(error.message, true);
+    return;
+  }
+  modal.close();
+  const refreshed = await refresh(true);
+  showNotice(refreshed ? 'ถอนการแจ้งแล้ว' : 'ถอนการแจ้งแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ', !refreshed);
+}
+
 function knowledgeReactions(post) {
   if (post.status !== 'published') return '';
   return `<div class="row-actions knowledge-reactions">
     ${toggleButton('post-like', post.liked, 'idea', likeLabel(post.like_count), post.id)}
+    ${appliedControl(post)}
+    ${appliedNoteControl(post)}
+    ${flagControl(post)}
     ${toggleButton('post-bookmark', post.bookmarked, 'document', bookmarkLabel(post.bookmarked), post.id)}
     <button type="button" class="btn secondary" data-action="post-share" data-id="${esc(post.id)}">
       ${icon('external-link')}คัดลอกลิงก์</button>
@@ -49,6 +122,8 @@ function knowledgeComments(post) {
   </section>`;
 }
 
+const counted = (label, enabled) => Number(label.match(/\d+/)?.[0] ?? 0) + (enabled ? 1 : -1);
+
 // Easy to undo, so the button changes at once and goes back if the save is refused.
 async function toggleReaction(button, operation) {
   if (button.hasAttribute('aria-busy')) return;
@@ -61,7 +136,7 @@ async function toggleReaction(button, operation) {
     text.textContent = label;
   };
   button.setAttribute('aria-busy', 'true');
-  show(enabled, operation === 'like' ? likeLabel(Number(before.match(/\d+/)?.[0] ?? 0) + (enabled ? 1 : -1)) : bookmarkLabel(enabled));
+  show(enabled, operation === 'bookmark' ? bookmarkLabel(enabled) : reactionLabels[operation]({ like_count: counted(before, enabled), applied_count: counted(before, enabled) }));
   try {
     await request(postApi(id, operation), { enabled });
   } catch (error) {
@@ -72,8 +147,7 @@ async function toggleReaction(button, operation) {
   }
   try {
     const post = await request('/api/knowledge/' + encodeURIComponent(id));
-    show(operation === 'like' ? post.liked : post.bookmarked,
-      operation === 'like' ? likeLabel(post.like_count) : bookmarkLabel(post.bookmarked));
+    show(post[reactionState[operation]], reactionLabels[operation](post));
   } catch {
     // Saved already; the count catches up the next time the post is opened.
   }

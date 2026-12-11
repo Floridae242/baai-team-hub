@@ -4,7 +4,7 @@
 export const sources = (modes) => {
   return {
     css: [
-      'ui/assets/tokens.css', 'ui/styles/style.css', 'ui/knowledge/knowledge-editor.css', 'ui/styles/views.css',
+      'ui/assets/tokens.css', 'ui/styles/style.css', 'ui/knowledge/knowledge-editor.css', 'ui/knowledge/aar.css', 'ui/styles/views.css',
       'ui/styles/flex.css', 'ui/help/help.css', 'ui/collab/collab.css', 'ui/guide/guide.css', 'ui/admin/admin.css',
       'ui/admin/trash.css', 'ui/admin/logs.css', 'ui/styles/interaction.css',
       'ui/styles/spacing.css',
@@ -12,7 +12,7 @@ export const sources = (modes) => {
     ui: [
       'shared/workspace-return.ts', 'ui/core/common.js', 'ui/core/interaction.js', 'ui/home/home.js',
       'ui/ctc/ctc.js', 'ui/ndp/ndp.js', 'ui/skills/skills.js', 'ui/settings/settings.js', 'ui/core/forms.js',
-      'ui/community/community.js', 'ui/knowledge/knowledge.js', 'ui/knowledge/knowledge-editor.js',
+      'ui/community/community.js', 'ui/knowledge/knowledge.js', 'ui/knowledge/knowledge-editor.js', 'ui/knowledge/aar.js',
       'ui/learning/learning.js', 'ui/knowledge/social.js', 'ui/calendar/calendar.js', 'ui/ctc/ctc-views.js',
       'ui/knowledge/insights.js', 'ui/ctc/history.js', 'ui/ndp/board.js', 'ui/community/filters.js',
       'ui/core/login.js', 'ui/core/state.js', 'ui/calendar/react.js', 'ui/core/react-sections.js', 'ui/core/notice.js', 'ui/core/render.js', 'ui/core/dialogs.js',
@@ -27,10 +27,10 @@ export const sources = (modes) => {
       'shared/workspace-return.ts', 'worker/core/input.ts', 'worker/core/queries.ts', 'worker/core/audit.ts',
       'worker/ctc/updates.ts', 'worker/ndp/proposals.ts', 'worker/skills/skills.ts', 'worker/settings/team.ts',
       'worker/core/bootstrap.ts', 'worker/community/community.ts', 'worker/knowledge/knowledge.ts',
-      'worker/knowledge/social.ts', 'worker/learning/learning.ts', 'worker/knowledge/insights.ts',
+      'worker/knowledge/social.ts', 'worker/knowledge/aar.ts', 'worker/learning/learning.ts', 'worker/knowledge/insights.ts',
       'worker/core/files.ts', 'worker/collab/evidence.ts', 'worker/learning/portfolio.ts',
       'worker/settings/preferences.ts', 'worker/help/requests.ts', 'worker/help/finder.ts',
-      'worker/help/leaderboard.ts', 'worker/collab/notifications.ts', 'worker/collab/topics.ts',
+      'worker/help/leaderboard.ts', 'worker/collab/notifications.ts', 'worker/achievements/awards.ts', 'worker/collab/topics.ts',
       'worker/calendar/calendar.ts',
       'worker/core/hub.ts', `worker/core/modes-${modes}.ts`, 'worker/admin/admin-lists.ts',
       'worker/admin/admin-actions.ts', 'worker/admin/admin-system.ts', 'worker/admin/trash.ts',

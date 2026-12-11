@@ -140,7 +140,10 @@ function applyTemplate(form) {
   const body = form.elements.body;
   const templates = teamSetting('templates') ?? {};
   if (form.dataset.newPost === undefined) return;
-  if (!body.value || Object.values(templates).includes(body.value)) body.value = templates[form.elements.type.value] ?? '';
+  const type = form.elements.type.value;
+  if (!body.value || Object.values(templates).includes(body.value) || knowledgeStarterValues().includes(body.value)) {
+    body.value = templates[type] ?? knowledgeStarterText(type);
+  }
 }
 
 // Calendar editing goes through the source forms, with their own permission checks.

@@ -25,6 +25,9 @@ async function readRoute(url: URL, db: Transaction, user: Actor, now: string, de
   if (url.pathname === '/api/knowledge/monthly') return knowledgeMonthly(db, user, url.searchParams, now);
   const post = url.pathname.match(/^\/api\/knowledge\/([^/]+)$/);
   if (post) return readKnowledgePost(db, user, post[1]!);
+  if (url.pathname === '/api/aar-rounds') return listAarRounds(db, user);
+  const round = url.pathname.match(/^\/api\/aar-rounds\/([^/]+)$/);
+  if (round) return readAarRound(db, user, round[1]!);
   if (url.pathname === '/api/community') return listCommunity(db, user, url.searchParams);
   const topic = url.pathname.match(/^\/api\/community\/([^/]+)$/);
   if (topic) return readCommunityTopic(db, user, topic[1]!, url.searchParams);
@@ -75,12 +78,21 @@ async function writeRoute(path: string, db: Database, user: Actor, now: string, 
     if (id === 'tags' && operation === 'merge') return mergeKnowledgeTags(db, user, now, body);
     if (id && operation === 'archive') return archiveKnowledgePost(db, user, now, id, body);
     if (id && operation === 'comments') return addKnowledgeComment(db, user, now, id, body);
-    if (id && (operation === 'like' || operation === 'bookmark')) {
+    if (id && (operation === 'like' || operation === 'bookmark' || operation === 'applied')) {
       return setKnowledgeReaction(db, user, now, id, operation, body);
     }
+    if (id && operation === 'flag') return setKnowledgeFlag(db, user, now, id, body);
+    if (id && operation === 'applied-note') return setKnowledgeAppliedNote(db, user, now, id, body);
     if (operation === undefined) return saveKnowledgePost(db, user, now, id, body);
     notFound();
   }
+  if (kind === 'aar-rounds') {
+    if (id === undefined) return createAarRound(db, user, now, body);
+    if (operation === undefined) return saveAarRound(db, user, now, id, body);
+    if (operation === 'cards') return createAarCard(db, user, now, id, body);
+    notFound();
+  }
+  if (kind === 'aar-cards' && id && operation === undefined) return saveAarCard(db, user, now, id, body);
   if (kind === 'learning' && operation === undefined) return saveLearning(db, user, now, id, body);
   if (kind === 'entries' && id && operation === undefined) return saveEntry(db, user, now, id, body);
   if (kind === 'comments' && id) return writeComment(db, user, now, id, operation, body);
@@ -92,6 +104,8 @@ async function writeRoute(path: string, db: Database, user: Actor, now: string, 
   }
   if (kind === 'help-availability' && id === undefined) return saveAvailability(db, user, now, body);
   if (kind === 'score-rules' && id === undefined) return saveScoreRules(db, user, now, body);
+  if (kind === 'achievement-rules' && id === undefined) return saveAchievementRules(db, user, now, body);
+  if (kind === 'achievement-equip' && id === undefined) return equipAchievement(db, user, now, body);
   if (kind === 'preferences' && id === undefined) return savePreference(db, user, now, body);
   if (kind === 'team-settings' && id === undefined) return saveTeamSetting(db, user, now, body);
   if (kind === 'period-shift' && id === undefined) return shiftDeadlines(db, user, now, body);

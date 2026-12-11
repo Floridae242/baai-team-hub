@@ -18,6 +18,10 @@ function Step({ item, move, title, kind = 'btn secondary' }: { item: HelpRequest
   return <button type="button" className={kind} data-action="help-move" data-id={`${item.id}:${move}`}>{title}</button>;
 }
 
+// Same wording as ui/help/help.js (the shell's forms).
+const helpEfforts = { quick: 'ไม่เกิน 15 นาที', hours: 'ไม่กี่ชั่วโมง', day: 'ราวหนึ่งวัน', days: 'หลายวัน' } as const;
+const helpModes = { remote: 'ทำทางไกล', onsite: 'ต้องไปที่หน้างาน', either: 'ได้ทั้งสองแบบ' } as const;
+
 function Card({ item, mine }: { item: HelpRequestRow; mine: string }) {
   const { helpKinds, helpStatus } = shellLabels();
   const received = item.recipient_id === mine;
@@ -27,7 +31,9 @@ function Card({ item, mine }: { item: HelpRequestRow; mine: string }) {
     <p className="sub">{(received ? 'จาก ' + item.requester_name : 'ถึง ' + item.recipient_name) + ' · ' +
       (item.due_on ? (item.kind === 'assign' ? 'กำหนดส่ง ' : 'อยากได้คำตอบ ') + longDay(item.due_on) : 'ไม่ระบุวัน')}</p>
     <dl className="metadata"><Description title={item.kind === 'assign' ? 'เป้าหมาย' : 'ปัญหา'} text={item.problem} />
-      <Description title="สิ่งที่ลองแล้ว" text={item.tried} /><Description title="ทักษะที่ต้องการ" text={item.skills} /></dl>
+      <Description title="สิ่งที่ลองแล้ว" text={item.tried} /><Description title="ทักษะที่ต้องการ" text={item.skills} />
+      <Description title="โปรเจกต์หรือลูกค้า" text={item.project} /><Description title="แรงที่ใช้" text={item.effort ? helpEfforts[item.effort] : null} />
+      <Description title="รูปแบบงาน" text={item.work_mode ? helpModes[item.work_mode] : null} /><Description title="สถานที่" text={item.place} /></dl>
     {item.source && <p>งานต้นทาง: <TextLink href={helpSourceUrl(item.source)}>{item.source.title}</TextLink></p>}
     <details><summary>{`ประวัติ ${item.events.length} รายการ`}</summary><ul className="help-history">{item.events.map((event, index) =>
       <li key={index}><b>{helpStatus[event.status]?.[0] ?? event.status}</b>{` · ${event.actor_name} · ${timeLabel(event.created_at)}`}{event.note && <p>{event.note}</p>}</li>)}</ul></details>
@@ -36,7 +42,8 @@ function Card({ item, mine }: { item: HelpRequestRow; mine: string }) {
       {item.status === 'waiting' && <Step item={item} move="ask" title="ขอรายละเอียดเพิ่ม" />}
       {item.status === 'active' && <Step item={item} move="finish" title="เสร็จแล้ว" kind="btn primary" />}</> : <>
       {item.status === 'info' && <Step item={item} move="reply" title="ตอบรายละเอียด" kind="btn primary" />}
-      {openHelp(item) && <Step item={item} move="cancel" title="ยกเลิกคำขอ" />}</>}</div></article>;
+      {openHelp(item) && <Step item={item} move="cancel" title="ยกเลิกคำขอ" />}
+      {item.status === 'done' && item.kind === 'consult' && !item.confirmed_at && <Step item={item} move="confirm" title="ยืนยันว่าเสร็จตามที่ตกลง" kind="btn primary" />}</>}</div></article>;
 }
 
 function List({ items, nothing, mine }: { items: HelpRequestRow[]; nothing: string; mine: string }) {

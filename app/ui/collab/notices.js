@@ -2,12 +2,16 @@
 const noticeLabels = {
   mention: 'กล่าวถึงคุณ', reply: 'ตอบความคิดเห็นของคุณ', assigned: 'มอบหมายงานให้คุณ', due: 'เปลี่ยนวันติดตามงานของคุณ',
   topic: 'มีความเคลื่อนไหวในหัวข้อที่ติดตาม', help: 'อัปเดตคำขอความช่วยเหลือ',
+  applied: 'นำบทเรียนของคุณไปใช้แล้ว', flag: 'แจ้งว่าบทเรียนของคุณควรแก้',
+  award: 'ให้รางวัลคุณ',
 };
 let notices;
 
 function noticeHref(item) {
   const anchor = item.anchor ?? '';
   const spot = anchor.startsWith('c-') ? { section: 'chat', item: anchor } : anchor.startsWith('e-') ? { section: 'updates', item: anchor } : {};
+  if (item.topic_kind === 'achievement') return link('profile');
+  if (item.topic_kind === 'knowledge') return link('knowledge', { id: item.topic_id });
   if (item.topic_kind === 'help') return link('help', { tab: item.received ? 'inbox' : 'sent' });
   if (item.topic_kind === 'site') {
     return link('ctc', anchor.startsWith('p-') ? { site: item.topic_id, id: anchor.slice(2) } : { site: item.topic_id, ...spot });

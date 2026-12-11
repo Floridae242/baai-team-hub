@@ -1,0 +1,16 @@
+.aar-rounds, .aar-column ul.aar-cards, .aar-column .section-body > ul { list-style: none; margin: 0; padding: 0; }
+.aar-rounds { display: grid; gap: 12px; }
+.aar-round-row { padding: 16px; }
+.aar-round-row h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.aar-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; align-items: start; margin: 16px 0; }
+.aar-board > .panel { margin: 0; }
+.aar-column .section-body { display: grid; gap: 12px; }
+.aar-column .section-body > ul { display: grid; gap: 12px; }
+.aar-card { display: grid; gap: 8px; padding: 12px; border: 1px solid currentColor; border-radius: 8px; min-width: 0; overflow-wrap: anywhere; }
+.aar-card p, .aar-card ul { margin: 0; }
+.aar-card-body h3 { font-size: 1rem; margin: 0; }
+.aar-follow { font-weight: 600; }
+.aar-items { list-style: none; padding: 0; display: grid; gap: 4px; }
+.aar-items li { display: flex; gap: 6px; align-items: center; }
+.aar-people { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+.aar-mine { margin: 16px 0 0; }

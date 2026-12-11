@@ -41,7 +41,7 @@ async function listRequests(db: Transaction, user: Actor): Promise<Row[]> {
   const bindings = [user.team_id, user.id, user.id];
   const [rows, events] = await Promise.all([
     all(db, `SELECT r.id,r.kind,r.requester_id,r.recipient_id,r.source_kind,r.source_id,r.title,r.problem,r.tried,r.skills,
-        r.due_on,r.status,r.created_at,r.updated_at,a.display_name AS requester_name,b.display_name AS recipient_name
+        r.effort,r.work_mode,r.place,r.project,r.confirmed_at,r.due_on,r.status,r.created_at,r.updated_at,a.display_name AS requester_name,b.display_name AS recipient_name
       FROM help_requests r JOIN users a ON a.id=r.requester_id JOIN users b ON b.id=r.recipient_id
       WHERE ${mine} ORDER BY r.updated_at DESC,r.id LIMIT 200`, ...bindings),
     all(db, `SELECT e.request_id,e.status,e.note,e.created_at,u.display_name AS actor_name FROM help_request_events e
@@ -65,6 +65,9 @@ const helpEvent = (db: Transaction, user: Actor, requestId: string, status: stri
   SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM help_requests WHERE team_id=? AND id=? AND status=? AND updated_at=?)`)
   .bind(crypto.randomUUID(), user.team_id, requestId, user.id, status, note, now, user.team_id, requestId, status, now);
 
+const helpEfforts = ['quick', 'hours', 'day', 'days'];
+const helpModes = ['remote', 'onsite', 'either'];
+
 async function createRequest(db: Database, user: Actor, now: string, body: JsonBody & Partial<import('../../shared/types/api.js').HelpRequestBody>): Promise<Row> {
   const kind = choice(body.kind, ['consult', 'assign'], 'ประเภทคำขอ');
   if (kind === 'assign' && user.role !== 'lead') forbidden();
@@ -74,6 +77,10 @@ async function createRequest(db: Database, user: Actor, now: string, body: JsonB
   const problem = textField(body.problem, kind === 'assign' ? 'เป้าหมายของงาน' : 'ปัญหา', 2000);
   const tried = textField(body.tried, 'สิ่งที่ลองแล้ว', 2000, false);
   const skills = textField(body.skills, 'ทักษะที่ต้องการ', 300, false);
+  const effort = body.effort ? choice(body.effort, helpEfforts, 'แรงที่ใช้') : null;
+  const mode = body.work_mode ? choice(body.work_mode, helpModes, 'รูปแบบงาน') : null;
+  const place = textField(body.place, 'สถานที่', 100, false);
+  const project = textField(body.project, 'โปรเจกต์หรือลูกค้า', 100, false);
   const due = body.due_on ? calendarDate(body.due_on, kind === 'assign' ? 'วันกำหนดส่ง' : 'วันที่อยากได้คำตอบ') : null;
   if (kind === 'assign' && !due) fail(400, 'ระบุวันกำหนดส่งของงานที่มอบหมาย');
   const source = body.source_kind ? await helpSource(db, user, body.source_kind as string, body.source_id) : null;
@@ -88,10 +95,10 @@ async function createRequest(db: Database, user: Actor, now: string, body: JsonB
     }
     const id = crypto.randomUUID();
     await tx.prepare(`INSERT INTO help_requests(id,team_id,request_key,kind,requester_id,recipient_id,source_kind,source_id,
-      title,problem,tried,skills,due_on,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'waiting',?,?)
+      title,problem,tried,skills,effort,work_mode,place,project,due_on,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'waiting',?,?)
       ON CONFLICT(team_id,requester_id,request_key) DO NOTHING`)
       .bind(id, user.team_id, key, kind, user.id, recipient, source?.kind ?? null, source?.id ?? null,
-        title, problem, tried, skills, due, now, now).run();
+        title, problem, tried, skills, effort, mode, place, project, due, now, now).run();
     await helpEvent(tx, user, id, 'waiting', null, now).run();
     await notify(tx, user, now, [[recipient, 'help']], { kind: 'help', id });
     return { id };
@@ -106,6 +113,8 @@ const helpMoves: Record<string, { by: 'recipient' | 'requester'; from: string[];
   reply: { by: 'requester', from: ['info'], to: 'waiting', needsNote: true },
   finish: { by: 'recipient', from: ['active'], to: 'done' },
   cancel: { by: 'requester', from: ['waiting', 'info', 'active'], to: 'cancelled' },
+  // The requester says the help was done as agreed. The status stays done; only a consult can be confirmed.
+  confirm: { by: 'requester', from: ['done'], to: 'done' },
 };
 
 async function moveRequest(db: Database, user: Actor, now: string, id: string, body: JsonBody & Partial<import('../../shared/types/api.js').HelpMoveBody>): Promise<{ id: string }> {
@@ -114,14 +123,21 @@ async function moveRequest(db: Database, user: Actor, now: string, id: string, b
   const version = textField(body.version, 'รุ่นข้อมูล', 40);
   return db.transaction(async (tx) => {
     await requireActor(tx, user);
-    const row = await first(tx, 'SELECT requester_id,recipient_id,status,updated_at FROM help_requests WHERE team_id=? AND id=?', user.team_id, id);
+    const row = await first(tx, 'SELECT requester_id,recipient_id,status,updated_at,kind,title,confirmed_at FROM help_requests WHERE team_id=? AND id=?', user.team_id, id);
     if (!row || ![row.requester_id, row.recipient_id].includes(user.id)) notFound();
     if (row[step.by + '_id'] !== user.id) forbidden();
     if (row.updated_at !== version || !step.from.includes(row.status)) conflict();
+    const confirming = body.move === 'confirm';
+    if (confirming && (row.kind !== 'consult' || row.confirmed_at)) conflict();
     const when = afterVersion(now, row.updated_at);
     await tx.prepare('UPDATE help_requests SET status=?,updated_at=? WHERE team_id=? AND id=?').bind(step.to, when, user.team_id, id).run();
-    await helpEvent(tx, user, id, step.to, note, when).run();
+    if (confirming) await tx.prepare('UPDATE help_requests SET confirmed_at=? WHERE team_id=? AND id=? AND confirmed_at IS NULL').bind(when, user.team_id, id).run();
+    await helpEvent(tx, user, id, step.to, confirming ? (note ?? 'ยืนยันว่าเสร็จตามที่ตกลง') : note, when).run();
     await notify(tx, user, when, [[step.by === 'recipient' ? row.requester_id : row.recipient_id, 'help']], { kind: 'help', id });
+    if (confirming) {
+      await grantAchievement(tx, user, when, { recipient: row.recipient_id, rule: 'help_confirmed', key: id, kind: 'help_request', id,
+        by: user.id, reason: `คำขอความช่วยเหลือ “${row.title}” เสร็จตามที่ตกลง` });
+    }
     return { id };
   });
 }
