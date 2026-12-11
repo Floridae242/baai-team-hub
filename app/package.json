@@ -6,7 +6,7 @@
     "build": "npm run typecheck && node scripts/build.mjs && node scripts/check-uat-artifact.mjs dist-uat/server/index.js",
     "typecheck": "tsc -p tsconfig.json",
     "build:uat": "npm run build",
-    "test": "node --test tests/adapter.test.mjs tests/guide.test.mjs tests/production.test.mjs tests/font.test.mjs tests/background.test.mjs",
+    "test": "node --test tests/adapter.test.mjs tests/guide.test.mjs tests/production.test.mjs tests/font.test.mjs tests/background.test.mjs tests/roster.test.mjs",
     "verify:production": "node scripts/verify-production.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "start": "node server.mjs"

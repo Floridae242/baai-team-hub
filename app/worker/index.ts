@@ -133,7 +133,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         if (request.headers.get('origin') !== url.origin || !await bootstrapAllowed()) forbidden();
         return respond(await bootstrapAdmin(env.DB, slug, subject, await jsonBody(request)));
       }
-      const user = await currentUser(env.DB, slug, subject) ?? await developerEnrol(env, slug, subject);
+      const user = await currentUser(env.DB, slug, subject) ?? await developerEnrol(env, slug, subject) ?? await enrolFromRoster(env.DB, slug, subject, employee);
       if (!user) {
         const revoked = Boolean(await first(env.DB, `SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id
           JOIN teams t ON t.id=m.team_id WHERE u.identity_subject=? AND t.slug=?`, subject, slug));
