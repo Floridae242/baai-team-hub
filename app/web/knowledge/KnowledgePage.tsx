@@ -334,6 +334,7 @@ function Detail({ post, page, params, props }: { post: KnowledgePost; page: stri
               : <Toggle name="post-applied" pressed={post.applied} symbol="status-success" label={`นำไปใช้แล้ว ${post.applied_count}`} id={post.id} />}
             {post.author_id !== user.id && <button type="button" className="btn secondary" data-action="post-applied-note" data-id={post.id}><Icon name="document" /><span>{post.my_applied_note ? 'แก้เรื่องที่นำไปใช้' : 'เล่าว่านำไปใช้อย่างไร'}</span></button>}
             {post.author_id !== user.id && <button type="button" className="btn secondary" data-action="post-flag" data-id={post.id}><Icon name="status-warning" /><span>{post.flagged ? 'ควรแก้ · แจ้งแล้ว' : 'ควรแก้'}</span></button>}
+            {post.author_id === user.id && <Action name="post-to-portfolio" title="เพิ่มเข้าพอร์ต" id={post.id} />}
             <Toggle name="post-bookmark" pressed={post.bookmarked} symbol="document" label={post.bookmarked ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่าน'} id={post.id} />
             <button type="button" className="btn secondary" data-action="post-share" data-id={post.id}><Icon name="external-link" />คัดลอกลิงก์</button></div>
           <div className="share-fallback" hidden><label htmlFor="share-url">คัดลอกลิงก์นี้ เปิดได้เฉพาะสมาชิกทีมที่ลงชื่อเข้าใช้</label>

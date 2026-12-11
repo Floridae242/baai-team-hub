@@ -14,3 +14,14 @@
 .aar-items li { display: flex; gap: 6px; align-items: center; }
 .aar-people { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
 .aar-mine { margin: 16px 0 0; }
+.aar-card[draggable="true"] { cursor: grab; }
+.aar-card.dragging { opacity: .5; }
+.aar-column.drop-target { outline: 3px dashed currentColor; outline-offset: 3px; }
+
+.aar-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin: 8px 0; background: var(--tint); border: 1px solid var(--baai-brand); border-radius: 10px; position: sticky; top: 0; z-index: 10; }
+.aar-bar .btn { min-height: 40px; }
+.aar-bar-moves { display: flex; flex-wrap: wrap; gap: 6px; }
+.aar-card { cursor: pointer; }
+.aar-card.is-selected { outline: 3px solid var(--baai-focus); outline-offset: 2px; }
+.aar-card.dragging { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .aar-card.dragging { transform: none; } }

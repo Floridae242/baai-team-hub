@@ -42,13 +42,15 @@ function Card({ card, round, userId }: { card: AarCard; round: AarRound; userId:
   const own = card.author_id === userId;
   const pickable = round.is_owner && round.summary_state === 'none';
   const follow = [card.owner_name && `ผู้รับผิดชอบ ${card.owner_name}`, card.due_on && `ภายใน ${dateLabel(card.due_on)}`].filter(Boolean).join(' · ');
-  return <li className="aar-card" id={`card-${card.id}`}>
+  const movable = own || round.is_owner;
+  // Dragging is the shell's (ui/knowledge/aar.js); the buttons below stay for the keyboard and for touch screens.
+  return <li className="aar-card" id={`card-${card.id}`} tabIndex={0} aria-label={`การ์ด ${card.body.slice(0, 40)}`} {...(movable ? { draggable: true, 'data-aar-drag': card.id } : {})}>
     {pickable && <label className="check aar-pick"><input type="checkbox" data-aar-pick={card.id} />เลือกเข้าบทสรุป</label>}
     <div className="aar-card-body"><RichText copy={card.body} /></div>
     {follow && <p className="aar-follow">{follow}</p>}
     <Items items={card.items} />
     <p className="knowledge-meta">{`${card.author_name} · ${timeLabel(card.created_at)}${card.updated_at === card.created_at ? '' : ' · แก้ไขแล้ว'}`}</p>
-    {(own || round.is_owner) && <div className="row-actions">
+    {movable && <div className="row-actions">
       {own && <Action name="aar-card-edit" title="แก้การ์ด" id={card.id} />}
       <Action name="aar-card-move" title="ย้ายการ์ด" id={card.id} />
       {own && <TrashButton type="aar_card" id={card.id} label="ลบการ์ด" />}
@@ -81,16 +83,18 @@ function Board({ round, userId }: { round: AarRound; userId: string }) {
     <Heading title={round.title} description={context} />
     <p className="sub">{`รูปแบบ: ${format.name}`}</p>
     <p className="sub">{`ผู้รับผิดชอบรอบ ${round.owner_name} · ผู้ร่วมทบทวน ${round.participants.map((person) => person.name).join(', ')}`}</p>
-    <p className="field-hint">กระดานนี้เห็นเฉพาะผู้ร่วมรอบ การ์ดใหม่ของเพื่อนจะแสดงเมื่อกด “โหลดการ์ดล่าสุด”</p>
+    <p className="field-hint">กระดานนี้เห็นเฉพาะผู้ร่วมรอบ การ์ดใหม่ของเพื่อนจะแสดงเมื่อกด “โหลดการ์ดล่าสุด” คลิกการ์ดแล้วเลือกหัวข้อที่จะย้ายไป หรือลากไปวางก็ได้ ถ้าไม่สะดวกกด “ย้ายการ์ด”</p>
     {tags.length > 0 && <ul className="knowledge-tags" aria-label="เทคโนโลยีและทักษะ">{tags.map((tag) => <li key={tag}><span className="pill">{tag}</span></li>)}</ul>}
     <div className="row-actions">
       <Action name="render" title="โหลดการ์ดล่าสุด" />
       <Action name="aar-share" title="คัดลอกลิงก์รอบ" id={round.id} />
       {round.is_owner && <><Action name="aar-edit" title="แก้รายละเอียดรอบ" /><TrashButton type="aar_round" id={round.id} label="ลบรอบ" /></>}
     </div>
+    <div id="aar-bar" className="aar-bar" role="toolbar" aria-label="คำสั่งของการ์ดที่เลือก"><span className="sub">คลิกการ์ดเพื่อเลือก แล้วย้ายด้วยปุ่มหรือกดลูกศรซ้าย/ขวา (ลากก็ได้)</span></div>
+    <p className="sr-only" role="status" aria-live="polite" id="aar-live" />
     <div className="aar-board">{format.sections.map(([key, title, hint]) => {
       const cards = round.cards.filter((card) => card.section === key);
-      return <section key={key} className="panel aar-column" aria-labelledby={`aar-${key}`}>
+      return <section key={key} className="panel aar-column" aria-labelledby={`aar-${key}`} data-aar-drop={key}>
         <header className="panelhead"><h2 id={`aar-${key}`}>{title}</h2><span className="sub">{`${cards.length} ใบ`}</span></header>
         <div className="section-body">
           <p className="field-hint">{hint}</p>

@@ -94,9 +94,9 @@ const lessons = [
     steps: [
       { go: '#learning', target: '[data-action="portfolio-card"]', title: 'เพิ่มผลงานและหลักฐาน', text: 'กด “+ เพิ่มผลงาน” แนบหลักฐาน แล้วบันทึกเอง' },
       { go: '#learning', target: 'a[href="#learning?edit=1"]', click: true, title: 'เปิดตัวแต่งพอร์ต', text: 'กด “แต่งพอร์ต”' },
-      { target: '#pf-featured', title: 'เลือกผลงานเด่น', text: 'เลือกหนึ่งชิ้นให้ขึ้นบนสุด', missing: 'กด “แต่งพอร์ต” ก่อน' },
-      { target: '#pf-preview', title: 'ดูตัวอย่าง', text: 'สลับ Desktop หรือ Mobile เพื่อดูหน้าจริง', missing: 'กด “แต่งพอร์ต” ก่อน' },
-      { target: '[data-pf-act="save"]', title: 'บันทึกการจัดวาง', text: 'พอใจแล้วกด “บันทึกการจัดวาง” เอง', missing: 'กด “แต่งพอร์ต” ก่อน' },
+      { target: '.studio-themes', title: 'เลือกธีม', text: 'เลือกธีมทั้งชุด ดูตัวอย่างก่อนกด “ใช้ชุดนี้”', missing: 'กด “แต่งพอร์ต” ก่อน' },
+      { target: '#pf-preview', title: 'คลิกหน้าพอร์ตเพื่อแก้', text: 'คลิกการ์ดแล้วกด “ปักผลงานเด่น” หรือคลิกภาพปกเพื่อเปลี่ยน', missing: 'กด “แต่งพอร์ต” ก่อน' },
+      { target: '[data-pf-act="save"]', title: 'บันทึก', text: 'พอใจแล้วกด “บันทึก” เอง ไม่ถูกใจกด “เลิกทำ” ได้', missing: 'กด “แต่งพอร์ต” ก่อน' },
     ] },
   { id: 'team', topics: ['team-members', 'team-sites'], title: 'เริ่มดูแลทีม', about: 'สำหรับผู้ดูแล', can: isAdmin,
     prepare: 'รหัสบัญชีของสมาชิก ชื่อไซต์ และรอบรายงาน', result: 'สมาชิกเข้าระบบได้ตามสิทธิ์ ไซต์มีผู้รับผิดชอบ และมีรอบรายงานให้ส่ง',

@@ -6,8 +6,50 @@ const focuses = ['top', 'center', 'bottom'];
 const cardTypes = ['project', 'poc', 'aar', 'certificate', 'learning'];
 const sectionKeys = ['featured', 'collection', 'projects', 'certificates', 'learning', 'timeline'];
 const defaultSections = sectionKeys.map((key) => ({ key, shown: ['featured', 'collection', 'timeline'].includes(key) }));
-const decoration = { scene: 'office', accent: 'violet', frame: 'plain', focus: 'center', cover_mode: 'scene' };
+const themes = ['honey', 'midnight', 'mountain', 'datalab'];
+const avatarRings = [...themes, ...themes.map((theme) => theme + '-deco')];
+const maxStickers = 8;
+// The Pixel Art look added by migration 016. A portfolio saved before it has none of this, and a save that does not
+// send these fields (the old screen) keeps what is stored.
+const art = { cover_art: null, focus_x: null, focus_y: null, card_frame: null, divider: null, avatar_ring: null, stickers: '[]' };
+const decoration = { scene: 'office', accent: 'violet', frame: 'plain', focus: 'center', cover_mode: 'scene', ...art };
 const blankProfile = { intro: null, ask_me: null, skills: null, ...decoration, cover_file_id: null, avatar_file_id: null, audience: 'team', updated_at: null };
+
+const optionalChoice = (value: unknown, allowed: string[], label: string): string | null => value === null || value === '' ? null : choice(value, allowed, label);
+const percent = (value: unknown, label: string, low = 0, high = 100): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < low || value > high) fail(400, `${label}ต้องอยู่ระหว่าง ${low} ถึง ${high}`);
+  return Math.round(value * 10) / 10;
+};
+const stickerArt = themes.flatMap((theme) => [1, 2, 3, 4].map((number) => `sticker-${theme}-${number}`));
+
+function stickersInput(value: unknown): string {
+  if (!Array.isArray(value) || value.length > maxStickers) fail(400, `วางสติกเกอร์ได้ไม่เกิน ${maxStickers} ชิ้น`);
+  const seen = new Set<string>();
+  return JSON.stringify(value.map((item) => {
+    const id = textField(item?.id, 'รหัสสติกเกอร์', 36);
+    if (seen.has(id)) fail(400, 'รหัสสติกเกอร์ซ้ำกัน');
+    seen.add(id);
+    return {
+      id, art: choice(item.art, stickerArt, 'สติกเกอร์'), x: percent(item.x, 'ตำแหน่งแนวนอน'), y: percent(item.y, 'ตำแหน่งแนวตั้ง'),
+      size: percent(item.size, 'ขนาดสติกเกอร์', 6, 60), z: Math.round(percent(item.z, 'ชั้นสติกเกอร์', 0, 50)),
+    };
+  }));
+}
+
+// What the Pixel Art fields of a save become. A field the request leaves out keeps the stored value.
+function artInput(body: JsonBody, old: Row | null): Row {
+  const keep = (name: string) => body[name] === undefined;
+  const before = (name: string) => old?.[name] ?? (art as Row)[name];
+  const focus = (name: string, label: string) => keep(name) ? before(name) : body[name] === null ? null : Math.round(percent(body[name], label));
+  return {
+    cover_art: keep('cover_art') ? before('cover_art') : optionalChoice(body.cover_art, themes, 'ภาพปกพิกเซล'),
+    focus_x: focus('focus_x', 'จุดโฟกัสแนวนอน'), focus_y: focus('focus_y', 'จุดโฟกัสแนวตั้ง'),
+    card_frame: keep('card_frame') ? before('card_frame') : optionalChoice(body.card_frame, themes, 'กรอบการ์ด'),
+    divider: keep('divider') ? before('divider') : optionalChoice(body.divider, themes, 'เส้นคั่น'),
+    avatar_ring: keep('avatar_ring') ? before('avatar_ring') : optionalChoice(body.avatar_ring, avatarRings, 'กรอบรูปโปรไฟล์'),
+    stickers: keep('stickers') ? before('stickers') : stickersInput(body.stickers),
+  };
+}
 
 async function readPortfolio(db: Transaction, user: Actor, params: URLSearchParams) {
   await requireActor(db, user);
@@ -24,11 +66,13 @@ async function readPortfolio(db: Transaction, user: Actor, params: URLSearchPara
       ORDER BY published_at DESC,id LIMIT 20`, user.team_id, ownerId),
   ]);
   const evidence = await listEvidence(db, user, 'card', cards.map((card) => card.id));
-  const profile: Row = row ? { ...row, sections: JSON.parse(row.sections) } : { ...blankProfile, sections: defaultSections };
+  // What the owner wears is decided on the server (earned and still valid); the page only draws it.
+  const { equipped } = await readAchievements(db, user, ownerId, new Date().toISOString());
+  const profile: Row = row ? { ...row, sections: JSON.parse(row.sections), stickers: JSON.parse(row.stickers ?? '[]') } : { ...blankProfile, sections: defaultSections, stickers: [] };
   delete profile.team_id;
   delete profile.user_id;
   return {
-    owner, can_edit: ownerId === user.id, profile, posts,
+    owner, can_edit: ownerId === user.id, profile, posts, equipped,
     cards: cards.map((card) => ({ ...card, evidence: evidence.filter((item) => item.target_id === card.id) })),
   };
 }
@@ -86,7 +130,8 @@ async function writeProfile(tx: Transaction, user: Actor, now: string, profile: 
   const old = await first(tx, 'SELECT updated_at FROM portfolios WHERE team_id=? AND user_id=?', user.team_id, user.id);
   if ((old?.updated_at ?? null) !== version) conflict();
   const when = afterVersion(now, old?.updated_at);
-  const columns = ['intro', 'ask_me', 'skills', 'scene', 'accent', 'frame', 'focus', 'cover_mode', 'cover_file_id', 'avatar_file_id', 'sections', 'audience'];
+  const columns = ['intro', 'ask_me', 'skills', 'scene', 'accent', 'frame', 'focus', 'cover_mode', 'cover_file_id', 'avatar_file_id', 'sections', 'audience',
+    'cover_art', 'focus_x', 'focus_y', 'card_frame', 'divider', 'avatar_ring', 'stickers'];
   await tx.prepare(`INSERT INTO portfolios(team_id,user_id,${columns.join()},updated_at)
     VALUES (?,?,${columns.map(() => '?').join()},?)
     ON CONFLICT(team_id,user_id) DO UPDATE SET ${columns.map((name) => `${name}=excluded.${name}`).join()},updated_at=excluded.updated_at`)
@@ -101,7 +146,10 @@ async function savePortfolio(db: Database, user: Actor, now: string, body: JsonB
   const featured = textField(body.featured, 'ผลงานเด่น', 100, false);
   return db.transaction(async (tx) => {
     await requireActor(tx, user);
+    const stored = await first(tx, 'SELECT * FROM portfolios WHERE team_id=? AND user_id=?', user.team_id, user.id);
+    const look = artInput(body, stored);
     const profile = {
+      ...look,
       intro: textField(body.intro, 'คำแนะนำตัว', 500, false),
       ask_me: textField(body.ask_me, 'เรื่องที่ถามฉันได้', 300, false),
       skills: textField(body.skills, 'ทักษะที่อยากโชว์', 300, false),
@@ -109,13 +157,14 @@ async function savePortfolio(db: Database, user: Actor, now: string, body: JsonB
       accent: choice(body.accent, accents, 'สีเน้น'),
       frame: choice(body.frame, frameChoices, 'กรอบ'),
       focus: choice(body.focus, focuses, 'ตำแหน่งภาพ'),
-      cover_mode: choice(body.cover_mode, ['scene', 'image'], 'ภาพปก'),
+      cover_mode: choice(body.cover_mode, ['scene', 'image', 'art'], 'ภาพปก'),
       cover_file_id: await ownImage(tx, user, body.cover_file_id, 'ภาพปก'),
       avatar_file_id: await ownImage(tx, user, body.avatar_file_id, 'รูปโปรไฟล์'),
       sections: JSON.stringify(sectionsInput(body.sections)),
       audience: choice(body.audience ?? (await first(tx, 'SELECT audience FROM portfolios WHERE team_id=? AND user_id=?', user.team_id, user.id))?.audience ?? 'team',
         ['team', 'lead'], 'ผู้ชมพอร์ต'),
     };
+    if (profile.cover_mode === 'art' && !look.cover_art) fail(400, 'เลือกภาพปกพิกเซลก่อน');
     const mine = (await all(tx, 'SELECT id FROM portfolio_cards WHERE team_id=? AND user_id=?', user.team_id, user.id)).map((row) => row.id);
     if (order.length !== mine.length || mine.some((id) => !order.includes(id)) || (featured && !mine.includes(featured))) conflict();
     const updated_at = await writeProfile(tx, user, now, profile, version);

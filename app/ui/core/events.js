@@ -39,6 +39,7 @@ document.addEventListener('click', (event) => {
   else if (name === 'post-applied') void toggleReaction(button, 'applied');
   else if (name === 'post-unflag') void withdrawFlag(button);
   else if (name === 'post-share') void sharePost(button);
+  else if (name === 'post-to-portfolio') void postToPortfolio(button);
   else if (name === 'trash') void trashDialog(id);
   else if (name === 'trash-restore') void restoreFromTrash(button);
   else if (['knowledge-edit', 'knowledge-archive', 'knowledge-merge', 'post-flag', 'post-applied-note'].includes(name)) {

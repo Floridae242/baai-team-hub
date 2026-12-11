@@ -5,7 +5,7 @@ export const sources = (modes) => {
   return {
     css: [
       'ui/assets/tokens.css', 'ui/styles/style.css', 'ui/knowledge/knowledge-editor.css', 'ui/knowledge/aar.css', 'ui/styles/views.css',
-      'ui/styles/flex.css', 'ui/help/help.css', 'ui/collab/collab.css', 'ui/guide/guide.css', 'ui/admin/admin.css',
+      'ui/styles/flex.css', 'ui/styles/studio.css', 'ui/help/help.css', 'ui/collab/collab.css', 'ui/guide/guide.css', 'ui/admin/admin.css',
       'ui/admin/trash.css', 'ui/admin/logs.css', 'ui/styles/interaction.css',
       'ui/styles/spacing.css',
     ],

@@ -85,6 +85,7 @@ function knowledgeReactions(post) {
     ${appliedControl(post)}
     ${appliedNoteControl(post)}
     ${flagControl(post)}
+    ${post.author_id === state.user.id ? action('post-to-portfolio', 'เพิ่มเข้าพอร์ต', post.id) : ''}
     ${toggleButton('post-bookmark', post.bookmarked, 'document', bookmarkLabel(post.bookmarked), post.id)}
     <button type="button" class="btn secondary" data-action="post-share" data-id="${esc(post.id)}">
       ${icon('external-link')}คัดลอกลิงก์</button>
@@ -152,6 +153,30 @@ async function toggleReaction(button, operation) {
     // Saved already; the count catches up the next time the post is opened.
   }
   button.removeAttribute('aria-busy');
+}
+
+// My own published lesson becomes a portfolio card in one press, with the post attached as Hub evidence.
+// A lesson already in the portfolio is not added twice.
+async function postToPortfolio(button) {
+  const id = button.dataset.id;
+  button.disabled = true;
+  try {
+    const [post, portfolio] = await Promise.all([request('/api/knowledge/' + encodeURIComponent(id)), request('/api/portfolio')]);
+    if (portfolio.cards.some((card) => card.evidence.some((item) => item.post_id === id))) {
+      showNotice('โพสต์นี้อยู่ในพอร์ตของคุณแล้ว');
+      return;
+    }
+    await request('/api/portfolio-cards', {
+      type: post.type === 'aar' || post.type === 'poc' ? post.type : 'learning', title: post.title, role_text: '',
+      outcome: (post.summary ?? '').slice(0, 500), happened_on: bangkokDay(post.published_at ?? post.created_at),
+      evidence: [{ kind: 'hub', post_id: id }],
+    });
+    showNotice('เพิ่มเข้าพอร์ตแล้ว แก้บทบาทและสรุปผลได้ที่ “การแชร์และการเรียนรู้”');
+  } catch (error) {
+    showNotice(error.message || 'เพิ่มเข้าพอร์ตไม่สำเร็จ ลองอีกครั้ง', true);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function sharePost(button) {

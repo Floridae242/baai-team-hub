@@ -1,0 +1,103 @@
+/* Portfolio Studio and the Pixel Art look (docs/portfolio-studio.md). Colours come from the existing tokens. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pf-cover { position: relative; }
+.showcase { position: relative; }
+.pf-stickers { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.pf-sticker-box { position: absolute; transform: translate(-50%, -50%); display: block; line-height: 0; }
+.pf-sticker { display: block; width: 100%; height: auto; image-rendering: pixelated; touch-action: none; user-select: none; pointer-events: auto; cursor: grab; }
+.pf-resize { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; background: var(--pf-accent); cursor: nwse-resize; pointer-events: auto; touch-action: none; box-shadow: 0 1px 4px rgb(0 0 0 / 40%); }
+.cover-art { background-size: cover; background-position: center; }
+.pf-cover.cover-art-honey { background-image: url(/assets/baai/pixel/portfolio/cover-honey.webp); }
+.pf-cover.cover-art-midnight { background-image: url(/assets/baai/pixel/portfolio/cover-midnight.webp); }
+.pf-cover.cover-art-mountain { background-image: url(/assets/baai/pixel/portfolio/cover-mountain.webp); }
+.pf-cover.cover-art-datalab { background-image: url(/assets/baai/pixel/portfolio/cover-datalab.webp); }
+.cardframe { position: relative; }
+.cardframe::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; }
+.cardframe-honey::after { background-image: url(/assets/baai/pixel/portfolio/cardframe-honey.webp); }
+.cardframe-midnight::after { background-image: url(/assets/baai/pixel/portfolio/cardframe-midnight.webp); }
+.cardframe-mountain::after { background-image: url(/assets/baai/pixel/portfolio/cardframe-mountain.webp); }
+.cardframe-datalab::after { background-image: url(/assets/baai/pixel/portfolio/cardframe-datalab.webp); }
+.cardframe .pf-card-body { position: relative; z-index: 1; padding: 46px 40px 48px; }
+.cardframe .pf-card-cover { margin: 24px 24px 0; width: calc(100% - 48px); }
+.pf-divider { height: 40px; margin: 8px auto; background-size: contain; background-repeat: no-repeat; background-position: center; image-rendering: pixelated; }
+.divider-honey { background-image: url(/assets/baai/pixel/portfolio/divider-honey.webp); }
+.divider-midnight { background-image: url(/assets/baai/pixel/portfolio/divider-midnight.webp); }
+.divider-mountain { background-image: url(/assets/baai/pixel/portfolio/divider-mountain.webp); }
+.divider-datalab { background-image: url(/assets/baai/pixel/portfolio/divider-datalab.webp); }
+.pf-avatar.has-ring { position: relative; overflow: visible; border: 0; border-radius: 50%; background: transparent; }
+.pf-avatar.has-ring img:not(.baai-mascot) { border-radius: 50%; }
+.pf-avatar.has-ring::after { content: ""; position: absolute; inset: -16%; background-size: contain; background-repeat: no-repeat; background-position: center; pointer-events: none; image-rendering: pixelated; }
+.ring-honey::after { background-image: url(/assets/baai/pixel/portfolio/ring-honey.webp); }
+.ring-honey-deco::after { background-image: url(/assets/baai/pixel/portfolio/ring-honey-deco.webp); }
+.ring-midnight::after { background-image: url(/assets/baai/pixel/portfolio/ring-midnight.webp); }
+.ring-midnight-deco::after { background-image: url(/assets/baai/pixel/portfolio/ring-midnight-deco.webp); }
+.ring-mountain::after { background-image: url(/assets/baai/pixel/portfolio/ring-mountain.webp); }
+.ring-mountain-deco::after { background-image: url(/assets/baai/pixel/portfolio/ring-mountain-deco.webp); }
+.ring-datalab::after { background-image: url(/assets/baai/pixel/portfolio/ring-datalab.webp); }
+.ring-datalab-deco::after { background-image: url(/assets/baai/pixel/portfolio/ring-datalab-deco.webp); }
+
+/* Studio layout: the page on the left, the side panel on the right (a sheet under the page on a phone). */
+.pf-studio { display: grid; gap: 10px; }
+.studio-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: sticky; top: 0; z-index: 20; background: var(--bg, #fff); padding: 6px 0; border-bottom: 1px solid var(--border); }
+.studio-top .btn, .studio-bar .btn { min-height: 40px; }
+.studio-end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.studio-status { font-size: .9rem; }
+.studio-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 14px; align-items: start; }
+.studio-side { display: grid; gap: 12px; max-height: calc(100vh - 80px); overflow: auto; position: sticky; top: 56px; }
+.studio-panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+.studio-panel h3, .studio-panel summary { font-size: 1rem; font-weight: 700; margin: 0 0 6px; }
+.studio-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin-bottom: 8px; background: var(--tint); border: 1px solid var(--baai-brand); border-radius: 10px; position: sticky; top: 52px; z-index: 15; }
+.studio-bar-name { margin-right: 6px; }
+.studio-edit [data-pf-obj] { cursor: pointer; }
+.studio-edit [data-pf-obj]:hover { outline: 2px dashed var(--baai-brand); outline-offset: 2px; }
+.studio-edit .is-selected { outline: 3px solid var(--baai-focus); outline-offset: 3px; box-shadow: 0 0 0 6px rgb(255 255 255 / 60%); }
+.studio-edit .pf-sticker.is-selected { outline-offset: 0; }
+.studio-edit .pf-card[draggable="true"] { cursor: grab; }
+.is-lifting { opacity: .55; transform: scale(.97); }
+.is-drop { outline: 3px dashed currentColor; outline-offset: 4px; }
+.is-settled { animation: pf-settle .5s ease-out; }
+@keyframes pf-settle { from { transform: scale(1.04); } to { transform: scale(1); } }
+.pf-place { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); z-index: 60; background: rgb(0 0 0 / 25%); }
+.pf-place button { min-height: 44px; background: rgb(255 255 255 / 20%); border: 2px dashed #fff; color: #fff; cursor: pointer; }
+.pf-place button:hover, .pf-place button:focus-visible { background: rgb(255 255 255 / 55%); }
+.pf-inline-edit textarea { width: 100%; }
+.pf-block { border-radius: 8px; }
+.pf-empty-studio { border: 2px dashed var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+.pf-hidden-tray { opacity: .75; }
+.pf-hidden-chip { cursor: pointer; }
+.studio-themes, .studio-art, .studio-posts { list-style: none; margin: 8px 0; padding: 0; }
+.studio-themes { display: grid; gap: 6px; }
+.studio-themes button { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 48px; padding: 4px; border: 2px solid var(--border); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; }
+.studio-themes button.is-trial, .studio-themes button[aria-pressed="true"] { border-color: var(--baai-focus); background: var(--tint); }
+.studio-themes button.is-current { border-color: var(--baai-brand); }
+.studio-themes img { width: 72px; height: 32px; object-fit: cover; border-radius: 6px; image-rendering: pixelated; }
+.studio-trial { margin: 8px 0; padding: 8px; background: var(--tint); border-radius: 10px; }
+.studio-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.studio-chips button { min-height: 36px; padding: 2px 12px; border: 1px solid var(--border); border-radius: 18px; background: #fff; cursor: pointer; }
+.studio-chips button[aria-pressed="true"] { background: var(--tint); border-color: var(--baai-brand); font-weight: 700; }
+.studio-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.studio-art li { display: grid; gap: 2px; justify-items: center; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer; }
+.studio-art li.is-on { border: 2px solid var(--baai-focus); background: var(--tint); }
+.studio-art li.is-off { opacity: .45; cursor: not-allowed; }
+.studio-art li[data-pf-lib] img[draggable="true"] { cursor: grab; }
+.studio-art button { min-height: 32px; width: 100%; padding: 0; border: 0; background: transparent; font-size: .75rem; cursor: inherit; }
+.studio-art img { width: 64px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+.studio-posts li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 900px) {
+  .studio-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-side { position: static; max-height: none; border-top: 4px solid var(--baai-brand); padding-top: 8px; }
+  .studio-end { margin-left: 0; }
+  .studio-bar, .studio-top { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-settled { animation: none; }
+  .is-lifting { transform: none; }
+}
+
+.pf-badge { width: 40px; height: 40px; margin-left: 8px; vertical-align: middle; image-rendering: pixelated; }
+.ring-earned-bee::after { background-image: url(/assets/baai/pixel/portfolio/frame-bee-collector.webp); }
+
+/* The cover is positioned (stickers sit on it), so the avatar that overlaps it must be positioned above it. */
+.pf-avatar { position: relative; z-index: 2; }
+/* The ring reaches 16% past the avatar on every side: leave that room so it never lands on the name beside it. */
+.pf-avatar.has-ring { margin-right: 16px; margin-bottom: 16px; margin-left: 16px; }

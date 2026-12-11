@@ -2,8 +2,8 @@
 import { link } from '../shared/format';
 import { ButtonLink, TextLink } from '../shared/ui';
 import type { PortfolioData } from '../../shared/types/portfolio';
-import { Editor } from './Editor';
-import { openDraft } from './draft';
+import { Studio } from './Studio';
+import { openDraft, savedLayout } from './draft';
 import { ShellButton, Showcase, type PortfolioShell } from './Showcase';
 
 export interface PortfolioPageProps {
@@ -19,12 +19,9 @@ export const isEditing = (data: PortfolioData, query: string): boolean => data.c
 export function PortfolioPage({ data, query, shell, leave, reload }: PortfolioPageProps) {
   if (isEditing(data, query)) {
     openDraft(data);
-    return <Editor data={data} shell={shell} leave={leave} reload={reload} />;
+    return <Studio data={data} shell={shell} leave={leave} reload={reload} />;
   }
-  const { sections, intro, ask_me, skills, scene, accent, frame, focus, cover_mode, cover_file_id, avatar_file_id, audience } = data.profile;
-  const saved = { version: data.profile.updated_at, intro, ask_me, skills, scene, accent, frame, focus, cover_mode, cover_file_id, avatar_file_id, audience,
-    sections, order: data.cards.map((card) => card.id), hidden: data.cards.filter((card) => card.hidden).map((card) => card.id),
-    featured: data.cards.find((card) => card.featured)?.id ?? '' };
+  const saved = savedLayout(data);
   return <>
     <div className="pf-tools">{data.can_edit ? <ButtonLink href={link('learning', { edit: '1' })} kind="primary" icon="edit">แต่งพอร์ต</ButtonLink> : <>
       <TextLink href={link('learning')}>กลับพอร์ตของฉัน</TextLink>
